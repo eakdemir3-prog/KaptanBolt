@@ -98,4 +98,50 @@ export function stepPlayer(L, p, inp, dt, ev = []) {
   return ev;
 }
 
+// ---------- Raylı vagon ----------
+P.RIDE = 6.0;
+/** Oyuncu duran vagonun üstündeyse yolculuk başlar */
+export function rideBoard(L, p) {
+  for (const R of L.rides || []) if (!R.on && !R.done && p.ground && p.surf === R.s) { R.on = true; R.air = false; R.vy = 0; R.vyOut = 0; R.buf = 0; return R; }
+  return null;
+}
+const railAt = (R, x, y, tol = 0.01) => R.rails.find((r) => Math.abs(r.y - y) < tol && x >= r.x0 - 0.5 && x <= r.x1 + 0.5);
+/** Bir adım: vagon raylarda kendi gider (sağ hızlandırır, sol yavaşlatır); zıplayınca vagonla birlikte zıplar.
+ *  Dönüş: 'ride' | 'end' (rayın sonu: Bolt öne fırlar) | 'fall' (boşluğa düştü) */
+export function rideStep(L, R, p, inp, dt) {
+  const v = P.RIDE * (inp.right ? 1.18 : inp.left ? 0.78 : 1);
+  if (p.vy !== R.vyOut) { R.vy = p.vy; if (R.vy > 0) R.air = true; } // dışarıdan itki (düşman ezme vb.)
+  R.buf = inp.jumpPressed ? P.BUFFER : (R.buf || 0) - dt; inp.jumpPressed = false;
+  R.coy = R.air ? (R.coy || 0) - dt : P.COYOTE;
+  if (R.buf > 0 && R.coy > 0 && R.vy <= 0.01) { R.vy = P.JUMP; R.air = true; R.buf = 0; R.coy = 0; R.cut = false; R.jt = 0; R.jumped = true; }
+  R.jt = (R.jt || 0) + dt;
+  if (R.air && !inp.jump && !R.cut && R.vy > 0 && R.jt >= P.MIN_JUMP && !p.noCut) { R.vy *= P.CUT; R.cut = true; }
+  if (R.vy <= 0) p.noCut = false;
+  const prevY = R.cy, nx = R.cx + v * dt;
+  if (R.air) {
+    let g = R.vy > 0 ? P.G_UP : P.G_DOWN; if (Math.abs(R.vy) < 2 && inp.jump) g *= P.G_APEX;
+    R.vy = Math.max(-P.MAXFALL, R.vy - g * dt); R.cy += R.vy * dt;
+    if (R.vy <= 0) for (const r of R.rails) if (nx >= r.x0 - 0.3 && nx <= r.x1 + 0.3 && prevY >= r.y - 0.001 && R.cy <= r.y) { R.cy = r.y; R.vy = 0; R.air = false; R.landed = true; break; }
+  } else if (!railAt(R, nx, R.cy)) { R.air = true; R.vy = 0; }
+  R.cx = nx;
+  p.prevY = p.y; p.x = R.cx; p.y = R.cy; p.vx = v; p.vy = R.vy; p.ground = !R.air; p.face = 1; p.surf = R.air ? null : R.s; R.vyOut = p.vy;
+  R.s.x0 = R.cx - R.w / 2; R.s.x1 = R.cx + R.w / 2; R.s.y = R.cy;
+  if (R.cy < R.minY - 4.5) { R.on = false; return 'fall'; }
+  if (R.cx >= R.x1 - 0.6 && !R.air) {
+    R.on = false; R.done = true; R.cx = R.x1 - R.w / 2 - 0.1; R.s.x0 = R.cx - R.w / 2; R.s.x1 = R.cx + R.w / 2;
+    p.vx = P.RUN; p.vy = P.JUMP * 0.85; p.ground = false; p.surf = null; p.noCut = true; return 'end';
+  }
+  return 'ride';
+}
+export function rideReset(L) { for (const R of L.rides || []) { R.on = false; R.done = false; R.air = false; R.vy = 0; R.cx = R.cx0; R.cy = R.cy0; R.s.x0 = R.cx - R.w / 2; R.s.x1 = R.cx + R.w / 2; R.s.y = R.cy; } }
+/** Bot/test: önündeki ray biterse ya da yükselirse zıplar (ölçülü bir oyuncu gibi) */
+export function rideAuto(R, mode = 'low') {
+  if (R.air) return { jump: R.vy > 0 };
+  const ahead = (d) => railAt(R, R.cx + d, R.cy);
+  const upAny = R.rails.some((r) => r.y > R.cy + 0.3 && r.x0 > R.cx && r.x0 < R.cx + 2.2);
+  const mustUp = upAny && !R.rails.some((r) => Math.abs(r.y - R.cy) < 0.01 && r.x1 > R.cx + 3.5 && r.x0 <= R.cx + 0.5); // önde aynı hizada ray yoksa yükselmek zorunlu
+  const up = mode === 'up' ? upAny : mustUp;
+  const end = !R.rails.some((r) => r.y <= R.cy + 0.01 && R.cx + 1.0 >= r.x0 - 0.5 && R.cx + 1.0 <= r.x1 + 0.5) && R.cx < R.x1 - 1.5;
+  return { jump: up || end, jumpPressed: up || end };
+}
 export function newPlayer(x, y) { return { x, y, vx: 0, vy: 0, ground: false, face: 1, coyote: 0, buffer: 0, surf: null }; }

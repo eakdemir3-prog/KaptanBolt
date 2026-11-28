@@ -9,7 +9,7 @@ let bad = 0; const rep = [];
 const only = process.argv[2] ? [+process.argv[2]] : Array.from({ length: 140 }, (_, i) => i + 1);
 for (const n of only) {
   const L = buildLevel(n); L.crates.clear(); L.iceb.clear(); const out = [];
-  const covered = (x0, x1) => L.bridges.some((b) => b.x0 < x0 + 0.5 && b.x1 > x1 + 0.5) || L.rafts.some((r) => r.x < x1 + 1 && r.x + r.w + (r.axis === 'x' ? r.range : 0) > x0) || L.crumbles.some((c) => c.x < x1 + 1 && c.x + c.w > x0) || L.spores.some((z) => z.x0 < x1 + 1 && z.x1 > x0) || L.plats.some((q) => q.x < x1 + 1 && q.x + q.w > x0 && q.y + 1 <= Math.max(L.cols[x0 - 1] || 0, L.cols[x1 + 1] || 0) + 2.5);
+  const covered = (x0, x1) => L.rides.some((R) => R.rails.some((r) => r.x0 < x1 + 1 && r.x1 > x0)) || L.hidbridges.some((h) => h.x0 < x0 + 0.5 && h.x1 > x1 + 0.5) || L.bridges.some((b) => b.x0 < x0 + 0.5 && b.x1 > x1 + 0.5) || L.rafts.some((r) => r.x < x1 + 1 && r.x + r.w + (r.axis === 'x' ? r.range : 0) > x0) || L.crumbles.some((c) => c.x < x1 + 1 && c.x + c.w > x0) || L.spores.some((z) => z.x0 < x1 + 1 && z.x1 > x0) || L.plats.some((q) => q.x < x1 + 1 && q.x + q.w > x0 && q.y + 1 <= Math.max(L.cols[x0 - 1] || 0, L.cols[x1 + 1] || 0) + 2.5);
   // boşluklar: tam zıplamayla karşıya geçilen kalkış aralığı en az 0,5 blok
   for (const g of L.gaps) {
     if (covered(g.s, g.e)) continue; const hb = L.cols[g.s - 1], ha = L.cols[g.e + 1]; if (!hb || !ha) continue;

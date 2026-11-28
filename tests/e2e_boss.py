@@ -29,24 +29,24 @@ with sync_playwright() as p:
         ev("(()=>{const b=KB2.ents.boss; b.st='walk'; b.t=-99})()")
         if lv==140: check("140: final boss adı AMİRAL", ev("document.getElementById('bossName').textContent")=='Amiral', ev("document.getElementById('bossName').textContent"))
         # açık anda ateş: her isabet 1 can; sıfır enerjiyle başla (dolum)
-        ev(f"(()=>{{const b=KB2.ents.boss; b.st='{vul}'; b.t=-99; KB2.G.ch=0; KB2.G.cd=0}})()")
+        ev(f"(()=>{{const b=KB2.ents.boss; b.st='{vul}'; b.t=-99; b.winHits=0; b.tiredMax=9; KB2.G.ch=0; KB2.G.cd=0}})()")
         r=ev(f"""new Promise(async res=>{{const b=KB2.ents.boss,p=KB2.player; const hp0=b.hp; const t0=KB2.G.t;
-          while(KB2.G.ch<1 && KB2.G.t-t0<5) {{ b.st='{vul}'; b.t=-99; await new Promise(r=>setTimeout(r,100)); }}
+          while(KB2.G.ch<1 && KB2.G.t-t0<5) {{ b.st='{vul}'; b.t=-99; b.winHits=0; b.tiredMax=9; await new Promise(r=>setTimeout(r,100)); }}
           const wait=KB2.G.t-t0; KB2.ents.sballs.forEach(q=>q.y=-9); const sd=(b.x-b.x0>5)?-1:1; p.x=b.x+sd*4; p.y=b.y; p.face=-sd; p.ground=true; KB2.G.inv=99; KB2.input.fire=true; const t2=KB2.G.t; while(KB2.G.t-t2<0.8) await new Promise(r=>setTimeout(r,25)); res([hp0-b.hp, +wait.toFixed(2), +b.x.toFixed(1), b.x0, +p.x.toFixed(1), p.face, b.st, KB2.ents.shots.length])}})""")
         check(f"{lv}: sıfır enerjiden dolup isabet ediyor (oyun saniyesi)", r[0]>=1 and r[1]<1.5, r)
-        ev(f"(()=>{{const b=KB2.ents.boss; b.st='{vul}'; b.t=-99; KB2.G.ch=3}})()")
+        ev(f"(()=>{{const b=KB2.ents.boss; b.st='{vul}'; b.t=-99; b.winHits=0; b.tiredMax=9; KB2.G.ch=3}})()")
         # %25'e kadar indir → öfke
         for k in range(10):
             s2=ev("(()=>{const b=KB2.ents.boss;return [b.hp,b.rage,b.st]})()")
             if s2[1]: break
-            ev(f"(()=>{{const b=KB2.ents.boss; b.st='{vul}'; b.t=-99; KB2.G.ch=3}})()"); fire_at(1)
+            ev(f"(()=>{{const b=KB2.ents.boss; b.st='{vul}'; b.t=-99; b.winHits=0; b.tiredMax=9; KB2.G.ch=3}})()"); fire_at(1)
         s2=ev("(()=>{const b=KB2.ents.boss;return [b.hp,b.max,b.rage,b.st,document.getElementById('bossBar').classList.contains('rage')]})()")
         check(f"{lv}: %25'te öfke evresi ve kırmızı bar", s2[2] and s2[0]<=s2[1]*0.25 and s2[4], s2)
         trail=ev("[document.getElementById('bossFill').style.width, document.getElementById('bossTrail').style.width]")
         print('   bar', trail)
         for k in range(6):
             if ev("KB2.ents.boss.dead"): break
-            ev(f"(()=>{{const b=KB2.ents.boss; b.st='{vul}'; b.t=-99; KB2.G.ch=3}})()"); fire_at(1)
+            ev(f"(()=>{{const b=KB2.ents.boss; b.st='{vul}'; b.t=-99; b.winHits=0; b.tiredMax=9; KB2.G.ch=3}})()"); fire_at(1)
         check(f"{lv}: şimşekle yenildi", ev("KB2.ents.boss.dead"))
         pg.wait_for_function("!!KB2.ents.ship", timeout=120000)
         check(f"{lv}: duvarlar indi, gemi geldi, bar kapandı", ev("!KB2.ents.boss.wallsUp && !!KB2.ents.ship && document.getElementById('bossBar').classList.contains('hidden')"))

@@ -1,7 +1,7 @@
 // Erişilebilirlik testi: her bölümde kafeslere, kristal yıldıza, bitişe ve altınlara gerçek fizikle gidilebiliyor mu?
 import { buildLevel } from '../src/level.js';
 import { LEVELS } from '../src/levels.js';
-import { P, stepPlayer, newPlayer, coinHit, applyFields } from '../src/physics.js';
+import { P, stepPlayer, newPlayer, coinHit, applyFields, rideStep, rideReset, rideAuto } from '../src/physics.js';
 
 const DT = 1 / 60;
 function simLevel(n) {
@@ -14,16 +14,31 @@ function simLevel(n) {
     ow.push({ x0, x1: x0 + r.w, y, raft: true });
   }
   L.oneway = ow;
-  const got = { cages: new Set(), star: false, end: false, coins: new Set() };
+  const got = { cages: new Set(), star: false, end: false, coins: new Set(), chests: new Set(), sw: new Set() };
   const touch = (p) => {
     L.cages.forEach((c, i) => { if (Math.abs(p.x - c.x) < 1.0 && p.y > c.y - 1.2 && p.y < c.y + 3.2) got.cages.add(i); });
     if (L.star && Math.abs(p.x - L.star.x) < P.PW / 2 + 0.45 && L.star.y > p.y - 0.5 && L.star.y < p.y + P.PH + 0.5) got.star = true;
     if (L.end && p.x > L.end.x - 0.3 && Math.abs(p.y - L.end.y) < 2) got.end = true;
     L.coins.forEach((c, i) => { if (coinHit(p, c)) got.coins.add(i); });
     L.hearts.forEach(() => {});
+    L.chests.forEach((c, i) => { if (Math.abs(p.x - c.x) < 0.9 && p.y > c.y - 0.5 && p.y < c.y + 1.2) got.chests.add(i); });
+    for (const w of L.switches) if (Math.abs(p.x - w.x) < 0.7 && p.y > w.y - 0.3 && p.y < w.y + 1.4) got.sw.add(w);
   };
   const thorn = (p) => L.thorns.some((t) => p.x + P.PW / 2 > t.x0 + 0.15 && p.x - P.PW / 2 < t.x1 - 0.15 && p.y < t.y + 0.55 && p.y + P.PH > t.y);
   const spring = (p) => !!applyFields(L, p, DT);
+  // raylı vagon: binince iki tarzda baştan sona sürülür (alt yol / üst yol); ikisinin altınları da sayılır
+  const rideAll = (p0) => {
+    const Rd = p0.surf.ride; let out = null;
+    for (const mode of ['up', 'low']) {
+      rideReset(L); Rd.on = true; const p = { ...p0 }; const inp = { left: false, right: false, jump: false, jumpPressed: false }; let st = 'ride', t = 0;
+      while (st === 'ride' && t < 90) { const a = rideAuto(Rd, mode); inp.jump = a.jump; inp.jumpPressed = !!a.jumpPressed; st = rideStep(L, Rd, p, inp, DT); t += DT; touch(p); }
+      if (st !== 'end') { rideReset(L); return null; }
+      const inp2 = { left: false, right: true, jump: false, jumpPressed: false }; let tt = 0;
+      while (tt < 3) { stepPlayer(L, p, inp2, DT); tt += DT; touch(p); if (p.ground) break; if (p.y < -3) { rideReset(L); return null; } }
+      if (mode === 'low') out = p;
+    }
+    rideReset(L); got.rides = (got.rides || 0) + 1; return out;
+  };
   const key = (p) => `${Math.round(p.x * 4)},${Math.round(p.y * 20)}`;
   const start = newPlayer(L.start.x, L.cols[2] || 2); start.ground = true;
   const seen = new Set([key(start)]); const q = [start];
@@ -36,6 +51,7 @@ function simLevel(n) {
       if (act.jump) { inp.jump = t < act.hold; const d = air ? (t < (act.pre || 0) ? act.dir : act.late && t > act.at ? act.late : act.air) : act.dir; inp.left = d < 0; inp.right = d > 0; }
       else { inp.left = act.dir < 0; inp.right = act.dir > 0; }
       stepPlayer(L, p, inp, DT); t += DT;
+      if (p.ground && p.surf && p.surf.ride) { const r = rideAll(p); return r; }
       spring(p);
       if (thorn(p)) return null;
       touch(p);
@@ -54,13 +70,27 @@ function simLevel(n) {
     // spor bulutu: önce yerinde süzül, sonra bir yöne kay
     for (const at of [0.8, 1.6, 2.4]) for (const late of [-1, 1]) for (const pre of [0, 0.25]) acts.push({ jump: true, dir, v: 0, hold: 1, air: 0, late, at, pre });
   }
-  while (q.length && seen.size < 9000) {
-    const s = q.shift();
-    for (const a of acts) {
-      const r = run(s, a); if (!r) continue;
-      r.vx = 0; r.vy = 0;
-      const k = key(r); if (seen.has(k)) continue; seen.add(k); q.push(r);
+  // bulmacalar: ulaşılan düğme/anahtar/taşlara göre kapılar açılır, gizli köprüler belirir; sonra arama yeniden yapılır
+  const opened = new Set();
+  for (let pass = 0; pass < 5; pass++) {
+    const seen2 = new Set([key(start)]), q2 = [start];
+    while (q2.length && seen2.size < 9000) {
+      const s = q2.shift();
+      for (const a of acts) {
+        const r = run(s, a); if (!r) continue;
+        r.vx = 0; r.vy = 0;
+        const k = key(r); if (seen2.has(k)) continue; seen2.add(k); seen.add(k); q2.push(r);
+      }
     }
+    if (pass === 0) got.end0 = got.end;
+    let ch = false;
+    for (const w of got.sw) {
+      const ids = w.kind === 'stone' ? (L.switches.filter((z) => z.id === w.id).every((z) => got.sw.has(z)) ? [w.id] : []) : [w.id];
+      for (const id of ids) if (!opened.has(id)) { opened.add(id); ch = true;
+        for (const d of L.doors) if (d.id === id) d.open = true;
+        for (const hb of L.hidbridges) if (hb.id === id) L.oneway.push({ x0: hb.x0, x1: hb.x1, y: hb.y }); }
+    }
+    if (!ch) break;
   }
   got.maxX = Math.max(...[...seen].map((k) => +k.split(',')[0] / 4));
   return { L, got, states: seen.size };
@@ -74,6 +104,8 @@ for (const n of only) {
   L.cages.forEach((c, i) => { if (!got.cages.has(i)) miss.push(`kafes@${c.x}`); });
   if (L.star && !got.star) miss.push(`yıldız@${L.star.x},${L.star.y}`);
   if (!got.end) miss.push('BİTİŞ');
+  if ((L.doors.length || L.hidbridges.length) && got.end0) miss.push('bulmaca-atlanıyor');
+  L.chests.forEach((c, i) => { if (!got.chests.has(i)) miss.push(`sandık@${c.x.toFixed(1)}`); });
   const missC = L.coins.map((c, i) => (got.coins.has(i) ? null : `${c.x.toFixed(1)},${c.y.toFixed(1)}`)).filter(Boolean);
   // altın katı blok içinde ya da diken üstünde mi? düşman devriyesi kafes/kayıt noktasına giriyor mu?
   const L2 = buildLevel(n);

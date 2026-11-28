@@ -16,6 +16,7 @@ with sync_playwright() as p:
       const dx=b.x-p.x, want = Math.sign(dx)*5; // boss'a 5 kare uzak dur (duvara yakınsa öbür yana geç)
       I.left=I.right=false;
       if (!vul && Math.abs(dx)<4) { const dir = (p.x-b.x0<3)?1:(b.x1-p.x<3)?-1:-Math.sign(dx); if(dir>0)I.right=true; else I.left=true; }
+      if (vul && Math.abs(dx)>7) { if(dx>0)I.right=true; else I.left=true; }
       if (vul) { p.face=Math.sign(dx)||1; if(KB2.G.ch>=1 && Math.abs(dx)>1.8) I.fire=true; }
       const ringNear = b.st==='punch' && b.t>1.0 && b.t<1.9, chargeNear = b.st==='charge' && Math.abs(dx)<6, leapLand = b.st==='leap';
       if (p.ground && (ringNear||chargeNear)) { I.jump=true; I.jumpPressed=true; setTimeout(()=>I.jump=false,350); }
@@ -26,4 +27,4 @@ with sync_playwright() as p:
     pg.wait_for_timeout(3000)
     r=ev("[KB2.ents.boss.t.toFixed(1), KB2.G.state, KB2.ents.boss.hp, KB2.ents.boss.dead, KB2.G.t.toFixed(0), window.__hurt, document.getElementById('bossBar').classList.contains('hidden'), !!KB2.ents.ship]")
     print(' | '.join(ev("window.__log"))[:1500]); print('hp,dead,t,hasar,barKapalı,gemi', r, errs[:3])
-    print('SONUÇ', 'YENİLDİ' if r[1] else 'YENİLMEDİ')
+    print('SONUÇ', 'BOSS YENİLDİ' if r[3] else 'BOSS YAŞIYOR')

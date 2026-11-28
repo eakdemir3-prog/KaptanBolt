@@ -75,6 +75,12 @@ const INTRO = {
   8: [['belt', 'belt'], ['laser', 'laser'], ['asker', 'asker']],
 };
 
+// raylı vagon parçaları (mağara): kontrol noktasının hemen ardından
+const RIDES = {
+  104: (b) => { b.ground(8, 2).sign(2, 'ride').row(4, 2, 2); b.ride(36, [[0, 15, 0], [18, 36, 0]]); b.ground(12, 2).row(4, 2, 3); },
+  113: (b) => { b.ground(8, 2).row(2, 2, 3); b.ride(56, [[0, 12, 0], [15, 24, 0], [24, 32, -1.5], [34, 45, 0], [48, 56, 0]]); b.ground(12, 2).row(4, 2, 3); },
+  118: (b) => { b.ground(8, 2).light(3); b.ride(62, [[0, 12, 0], [15, 42, 0], [19, 31, 2.2], [45, 62, 0]]); b.ground(12, 2).light(4).row(4, 2, 3); },
+};
 function makeLevel(world, i) { // i: 1..19
   const n = (world - 1) * 20 + i, kit = world === 7 && i >= 11 ? 8 : world;
   const pool = POOL[kit], tot = pool.reduce((a, p) => a + p[1], 0);
@@ -88,13 +94,13 @@ function makeLevel(world, i) { // i: 1..19
       const intro = (kit === 8 ? INTRO[8][i - 11] : INTRO[world][i - 1]);
       b.ground(14, 2).row(1, 2, 3).cage(10, 2, 'kus'); if (intro) b.sign(6, intro[0]); else if (dark) b.sign(6, 'dark'); else if (chase) b.sign(6, 'chase');
       if (dark) b.light(3);
-      const k = 6 + Math.floor(i / 5); let last = '';
+      const k = 6 + Math.floor(i / 5) - ([3, 8, 13].includes(i) ? 2 : 0); let last = ''; // kısa bölümler: 2 parça eksik
       const seq = []; if (intro) seq.push(intro[1]);
       while (seq.length < k) { const s = pick(); if (s !== last) { seq.push(s); last = s; } }
       const cageAt = Math.floor(k / 3), cpAt = Math.floor(k / 2), starAt = Math.floor((2 * k) / 3);
       seq.forEach((s, j) => {
         if (j === cageAt) { b.ground(12, 2).cage(6, 2, 'tilki').row(1, 2, 3); if (dark) b.light(10); }
-        if (j === cpAt) { b.ground(10, 2).cp(2).row(5, 2, 3); if (dark) b.light(7); }
+        if (j === cpAt) { b.ground(10, 2).cp(2).row(5, 2, 3); if (dark) b.light(7); if (RIDES[n]) RIDES[n](b); }
         if (j === starAt) { if (kit === 7) { b.ground(10, 2).spore(3, 2, 3, 7.6).plat(5, 10, 3).star(6, 10).row(5, 10, 1); b.ground(6, 2); } else b.ground(12, 2).spring(3, 2).plat(5, 8, 3).star(6, 8).row(5, 8, 1).row(7, 8, 1); }
         if (j === k - 2 && R() < 0.5) P.heart(b);
         lib[s](b);
@@ -164,3 +170,4 @@ const HAND = {
 export const LEVELS5 = [];
 for (const w of [5, 6, 7]) { for (let i = 1; i <= 19; i++) { const n = (w - 1) * 20 + i; LEVELS5.push(HAND[n] || makeLevel(w, i)); } LEVELS5.push(bossLevel(w)); }
 export const setSeeds = (o) => Object.assign(SEEDS, o);
+export const PARTS = { P, W };
