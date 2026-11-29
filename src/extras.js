@@ -31,9 +31,9 @@ const fillers = (w) => Object.keys(w <= 4 ? W14[w] : W5[w === 7 ? 8 : w]).concat
 
 // ---- gizli geçit şablonları ----
 const SECRET = {
-  fake: (b) => { b.ground(10).rowR(2, 0, 2); b.secretHill(12, 7); b.groundW(10, b.h - 2).rowR(3, 0, 3); },
-  crack: (b) => { b.ground(10).rowR(2, 0, 2).sign(1, 'crackwall'); b.secretHill(12, 7, true); b.groundW(10, b.h - 2).rowR(3, 0, 3); },
-  spring: (b) => { b.ground(14).hiddenSpring(6).rowR(1, 0, 3).rowR(11, 0, 2); },
+  fake: (b) => { b.ground(12).rowR(2, 0, 2); b.secretCave(); b.groundW(10, b.h - 2).rowR(3, 0, 3); },
+  crack: (b) => { b.ground(12).rowR(2, 0, 2); b.secretCave(true); b.groundW(10, b.h - 2).rowR(3, 0, 3); },
+  spring: (b) => { b.ground(14).hiddenSpring(6).rowR(1, 0, 3).rowR(11, 0, 2); b.ground(4); },
 };
 // ---- bulmaca şablonları (her biri kendi kontrol noktasıyla; yanlış yapınca sıkışma yok) ----
 let PID = 0;
@@ -41,17 +41,17 @@ const PUZ = {
   // düğme yukarıda: basamak kayalarıyla dolaşıp düğmeye bas, kapı açılsın
   door: (b) => { const id = `d${++PID}`;
     b.ground(10).cp(2).sign(6, 'puzzle');
-    b.ground(20).platR(2, 2, 2).platR(5, 4, 2).platR(8, 6, 4).button(9, id, 6).rowR(8, 6, 3).door(15, id, 4).puzzle(-10, 16, id, 'İpucu: kayalara basa basa yukarıdaki düğmeye çık!');
+    b.ground(20).platR(2, 2, 2).platR(5, 4, 2).platR(8, 6, 4).button(9, id, 6).rowR(8, 6, 3).door(15, id, 3).tunnel(15, 19, 3).puzzle(-10, 16, id, 'İpucu: kayalara basa basa yukarıdaki düğmeye çık!');
     b.ground(10).rowR(2, 0, 4); },
   // anahtar geride, yüksek kayada: önce al, sonra kilitli kapı
   key: (b) => { const id = 'key';
     b.ground(10).cp(2).sign(5, 'key');
-    b.ground(18).springR(2).platR(0, 5, 5).key(2, 5).rowR(0, 5, 2).door(14, id, 4).puzzle(-10, 15, id, 'İpucu: mantara/yaya bas, anahtar yukarıdaki kayada!');
+    b.ground(18).springR(2).platR(0, 5, 5).key(2, 5).rowR(0, 5, 2).door(14, id, 3).tunnel(14, 18, 3).puzzle(-10, 15, id, 'İpucu: mantara/yaya bas, anahtar yukarıdaki kayada!');
     b.ground(10).rowR(2, 0, 4); },
   // şalterler: A [1,2], B [2,3], C [1] — üç lazeri birden kapatmak için doğru ikili: B + C
   laser: (b) => { const id = `l${++PID}`;
     b.ground(10).cp(2).sign(5, 'levers');
-    b.ground(22).lever(2, `${id}A`, [`${id}1`, `${id}2`]).lever(5, `${id}B`, [`${id}2`, `${id}3`]).lever(8, `${id}C`, [`${id}1`]).laserS(12, `${id}1`).laserS(15, `${id}2`).laserS(18, `${id}3`).rowR(13, 0, 2).rowR(16, 0, 2).puzzle(-10, 20, id, 'İpucu: B ve C şalterlerini dene (A geri açar)');
+    b.ground(22).lever(2, `${id}A`, [`${id}1`, `${id}2`]).lever(5, `${id}B`, [`${id}2`, `${id}3`]).lever(8, `${id}C`, [`${id}1`]).laserS(12, `${id}1`).laserS(15, `${id}2`).laserS(18, `${id}3`).tunnel(11, 20, 3).rowR(13, 0, 2).rowR(16, 0, 2).puzzle(-10, 20, id, 'İpucu: B ve C şalterlerini dene (A geri açar)');
     b.ground(10).rowR(2, 0, 4); },
   // ışık taşları: tabeladaki sırayla dokun → kristal köprü belirir (yanlışta taşlar söner, baştan)
   lights: (b) => { const id = `s${++PID}`;

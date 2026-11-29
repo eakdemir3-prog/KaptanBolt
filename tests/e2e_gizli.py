@@ -9,21 +9,16 @@ with sync_playwright() as p:
     pg=b.new_context(viewport={"width":915,"height":412},has_touch=True,is_mobile=True).new_page(); errs=[]; pg.on("pageerror",lambda e:errs.append(str(e)))
     pg.goto("http://127.0.0.1:5180/"); pg.wait_for_function("KB2.G.state==='menu'",timeout=90000)
     ev=pg.evaluate
-    # sahte duvar: dışarıdan opak, içeri yürünür, saydamlaşır, sandık açılır
+    # sandık (yeraltı geçidi testi ayrı: e2e_yeralti.py)
     ev("KB2.load(2); 0"); pg.wait_for_timeout(600)
-    r=ev("""new Promise(async res=>{"""+WAIT+""" const f=KB2.L.fakes[0], I=KB2.input, p=KB2.player; KB2.tp(f.x0-3); await wt(0.3); const a0=KB2.ents.fakes[0].a; const c0=KB2.G.coins;
-      I.right=true; while(p.x<f.x1-1.0 && KB2.G.t<9999) await wt(0.05); I.right=false; await wt(1.2);
-      res([a0, +KB2.ents.fakes[0].a.toFixed(2), +p.y.toFixed(2), f.y0, KB2.ents.chests[0].open, KB2.G.chest, KB2.G.coins-c0]); })""")
-    check("2: sahte duvarın içine yürünür, duvar saydamlaşır", r[0]>0.95 and r[1]<0.4 and abs(r[2]-r[3])<0.05, r)
-    check("2: hazine sandığı açılır (+8 altın)", r[4] and r[5] and r[6]>=8, r)
-    r=ev("""new Promise(async res=>{"""+WAIT+""" const f=KB2.L.fakes[0], p=KB2.player; p.x=f.x0+1; p.y=f.y1+0.05; p.vy=0; p.ground=true; await wt(0.4); res([+p.y.toFixed(2), f.y1, p.ground]); })""")
-    check("2: sahte duvarın üstünde de yürünür (ana yol)", abs(r[0]-r[1])<0.05 and r[2], r)
+    ev("(()=>{const c=KB2.L.chests[0], p=KB2.player; p.x=c.x; p.y=c.y+0.1; p.vy=0;})()"); pg.wait_for_timeout(800)
+    check("2: hazine sandığı açılır", ev("KB2.ents.chests[0].open && KB2.G.chest"))
     # kazanınca kayda geçer, haritada sandık yanar
     ev("(()=>{KB2.G.cages=KB2.ents.cages.length; const e=KB2.L.end; KB2.player.x=e.x; KB2.player.y=e.y;})()"); pg.wait_for_timeout(2500)
     check("2: kazanınca sandık kaydedilir", ev("!!(KB2.save.best[2]&&KB2.save.best[2].chest)"), ev("KB2.save.best[2]"))
     # çatlak duvar: şimşekle kırılır
     ev("KB2.load(7); 0"); pg.wait_for_timeout(600)
-    r=ev("""new Promise(async res=>{"""+WAIT+""" const f=KB2.L.fakes[0], p=KB2.player, I=KB2.input; KB2.tp(f.x0-3); p.face=1; await wt(0.3); const s0=KB2.L.solid(f.x0, f.y0);
+    r=ev("""new Promise(async res=>{"""+WAIT+""" const u=KB2.L.unders[0], f={x0:u.enter, y0:u.yTop-2}, p=KB2.player, I=KB2.input; KB2.tp(u.x0-2); p.x=f.x0-3; p.y=f.y0; await wt(0.3); p.face=1; const s0=KB2.L.solid(f.x0, f.y0);
       KB2.G.ch=3; I.fire=true; await wt(0.6); I.fire=false; await wt(0.2); KB2.G.ch=3; I.fire=true; await wt(0.6); I.fire=false; await wt(0.3); res([s0, KB2.L.solid(f.x0,f.y0), KB2.L.solid(f.x0,f.y0+1)]); })""")
     check("7: çatlak duvar şimşekle kırılır", r[0] and not r[1] and not r[2], r)
     # gizli yay

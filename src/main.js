@@ -7,7 +7,7 @@ import { makeRobot, SKINS } from './game/robot.js';
 import { buildLevel, updateRafts } from './level.js';
 import { LEVELS } from './levels.js';
 import { rideBoard, rideStep, rideReset, P, stepPlayer, moveX, newPlayer, coinHit, applyFields } from './physics.js';
-import { THEME, THEMES, applyTheme, makeSpore, makeCrumble, makeQuicksand, makeStorm, makeIce, makeIcicle, makeBelt, makeLaser, buildWorld, backdrop, seed, makeCoin, makeSpring, makePost, setPost, makeBeam, makePortal, makeCage2D, makeSprite, ASPECT, makeBridge, makeRaft, makeRail, makeThorns, makeFakeWall, makeCrackBlock, makeChest, makeButton, makeDoor, makeLever, makeKey, makeStone, makeOrderSign, textTex } from './world.js';
+import { THEME, THEMES, applyTheme, makeSpore, makeCrumble, makeQuicksand, makeStorm, makeIce, makeIcicle, makeBelt, makeLaser, buildWorld, backdrop, seed, makeCoin, makeSpring, makePost, setPost, makeBeam, makePortal, makeCage2D, makeSprite, ASPECT, makeBridge, makeRaft, makeRail, makeThorns, makeTunnel, makeUnder, REVEAL, DEPTH, makeCrackBlock, makeChest, makeButton, makeDoor, makeLever, makeKey, makeStone, makeOrderSign, textTex } from './world.js';
 import { hasChest } from './extras.js';
 import { sfx, unlockAudio } from './audio.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
@@ -168,7 +168,7 @@ function loadLevel(n) {
   setWorldTheme(themeOf(n));
   clearLevel(); seed(n);
   G.n = n; L = buildLevel(n);
-  buildWorld(levelRoot, L);
+  buildWorld(levelRoot, L.vis.length ? { ...L, cols: L.cols.map((c, x) => L.vis[x] ?? c) } : L); // yeraltı geçitleri dışarıdan sıradan zemin görünür
   for (const c of L.coins) { const m = add(makeCoin()); m.position.set(c.x, c.y, 0); ents.coins.push({ ...c, m, taken: false, ph: Math.random() * 6 }); }
   G.coinsTotal = L.coins.length + L.crates.size * 3;
   for (const e of L.enemies) {
@@ -180,8 +180,13 @@ function loadLevel(n) {
     ball = null; // dönüşen top yok: düşman kendi şekliyle sersemler
     const emats = []; em.traverse((o) => { if (o.isMesh && o.material) { o.material = Array.isArray(o.material) ? o.material.map((q) => q.clone()) : o.material.clone(); for (const q of [].concat(o.material)) emats.push({ m: q, c: q.color ? q.color.clone() : null }); } });
     let hole = null, clip = null;
-    if (HIDE.has(look)) { clip = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(e.t + 0.01)); for (const q of emats) q.m.clippingPlanes = [clip]; hole = add(makeHole(THEME.n)); hole.position.set(e.x, e.t, 0); }
-    ents.enemies.push({ emats, hole, clip, ball, look, face: SPEC[look]?.face || 0, walker: makeWalker(em, look), type: e.type, x0: e.x0, x1: e.x1, x: e.x, y: e.t, vx: e.type === 'kirpi' ? -0.75 : -1.05, w: e.type === 'kirpi' ? 1.1 : 1.05, h: SPEC[look]?.h || (e.type === 'kirpi' ? 0.95 : 0.8), m: holder, alive: true, squash: 0, ph: Math.random() * 6 });
+    let holes = null, bump = null;
+    if (HIDE.has(look)) { // devriye yolunun iki ucunda sabit iki yuva; toprağın altından birinden öbürüne geçer
+      clip = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(e.t + 0.01)); for (const q of emats) q.m.clippingPlanes = [clip];
+      const a = e.x0 + 0.9, b2 = e.x1 - 0.9, xs = b2 - a >= 2 ? [a, b2] : [(e.x0 + e.x1) / 2];
+      holes = xs.map((x) => { const m = add(makeHole(THEME.n)); m.position.set(x, e.t, 0); return { x, m }; }); hole = holes[0].m; e.x = xs[0];
+      bump = add(makeBump(THEME.n)); bump.visible = false; }
+    ents.enemies.push({ emats, hole, holes, bump, hi: 0, hs: 'out', ht: Math.random() * 2, clip, ball, look, face: SPEC[look]?.face || 0, walker: makeWalker(em, look), type: e.type, x0: e.x0, x1: e.x1, x: e.x, y: e.t, vx: e.type === 'kirpi' ? -0.75 : -1.05, w: e.type === 'kirpi' ? 1.1 : 1.05, h: SPEC[look]?.h || (e.type === 'kirpi' ? 0.95 : 0.8), m: holder, alive: true, squash: 0, ph: Math.random() * 6 });
   }
   for (const c of L.cages) {
     const g = add(makeCage2D()); g.position.set(c.x, c.y, 0);
@@ -192,12 +197,15 @@ function loadLevel(n) {
   for (const c of L.crumbles) { const m = add(makeCrumble(c.w)); m.position.set(c.x, c.y, 0); ents.crumbles.push({ c, m, t: 0, st: 'ok' }); }
   for (const z of L.belts) { const m = add(makeBelt(z.x1 - z.x0, z.dir)); m.position.set(z.x0, z.y, 0); }
   G.ride = null; ents.rides = []; G.key = false; G.chest = false; G.opened = new Set(); G.laserOff = {}; G.pz = {};
-  ents.fakes = L.fakes.map((f) => { const m = add(makeFakeWall(f.x0, f.x1, f.y1)); for (const q of m.userData.mats) q.userData.base = q.opacity; return { ...f, m, a: 1 }; });
+  ents.unders = L.unders.map((u) => { add(makeUnder(L, u)); return { ...u, a: 0 }; }); REVEAL.p.set(0, 0, 0, 0);
+  for (const u of L.unders) if (!L.iceb.has(`${u.enter},${u.yTop - 2}`)) { const c = add(makeSprite(`kb/crack${THEME.n >= 7 ? 7 : THEME.n}`, 0.55, 1)); c.material = c.material.clone(); c.material.transparent = true; c.material.opacity = 0.35; c.position.set(u.enter + 0.45, u.yTop - 1.9, DEPTH / 2 + 0.03); } // ince ipucu: küçük soluk çatlak
+  for (const t of L.tunnels) add(makeTunnel(t.x0, t.x1, t.y0, t.h));
   ents.chests = L.chests.map((c) => { const m = add(makeChest()); m.position.set(c.x, c.y, 0.1); return { ...c, m, open: false, t: 0 }; });
   ents.sw = L.switches.map((w) => { const m = w.kind === 'button' ? makeButton() : w.kind === 'lever' ? makeLever(w.id.slice(-1)) : w.kind === 'key' ? makeKey() : makeStone(w.sym); add(m); m.position.set(w.x, w.y + (w.kind === 'key' ? 0.9 : 0), w.kind === 'stone' ? -0.3 : 0.1); toActor(m); return { ...w, m, on: false, inside: false }; });
-  ents.doors = L.doors.map((d) => { const m = add(makeDoor(d.h, d.pillar, d.id === 'key')); m.position.set(d.x, d.y0, 0); toActor(m); return { d, m, t: 0 }; });
+  ents.doors = L.doors.map((d) => { const m = add(makeDoor(d.h, d.pillar, d.id === 'key', d.y0 + d.h)); m.position.set(d.x, d.y0, 0); toActor(m); return { d, m, t: 0 }; });
   ents.hidb = L.hidbridges.map((hb) => { const m = add(makeBridge(hb.x0, hb.x1, hb.y)); m.visible = false; return { hb, m }; });
-  for (const bu of L.bushes) { const m = add(makeSprite('bush1', 1.6, 679 / 275)); m.position.set(bu.x, bu.y - 0.05, 1.1); }
+  ents.bushes = L.bushes.map((bu) => { const m = add(makeSprite('bush1', 1.9, 679 / 275)); m.position.set(bu.x, bu.y - 0.08, 1.15); return { ...bu, m }; });
+  if (!KEYLESS) { KEYLESS = makeSprite('kb/gate', 1, 1).material.map; }
   if (!qMark) { qMark = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), new THREE.MeshBasicMaterial({ map: textTex('?', '#ffe14a'), transparent: true, depthWrite: false, toneMapped: false })); toActor(qMark); } scene.add(qMark); qMark.visible = false; G.qT = 0;
   for (const R of L.rides) { const cart = add(makeRaft(R.w)); toActor(cart); const dep = 0.8 * ((R.w + 0.3) / (286 / 248)) - 0.12;
     for (const r of R.rails) add(makeRail(r.x0 - 0.2, r.x1 + 0.2, r.y - dep)); ents.rides.push({ R, cart }); }
@@ -310,7 +318,7 @@ function updatePlayer(dt) {
   if (!POSTURE_OFF) { S.spineBack += (T[0] - S.spineBack) * k; S.headUp += (T[1] - S.headUp) * k; S.armOut += (T[2] - S.armOut) * k; S.stanceK += (T[3] - S.stanceK) * k; }
 }
 let POSTURE_OFF = /noposture/.test(location.hash);
-let qMark = null;
+let qMark = null, KEYLESS = null;
 // ---------- Gizli geçitler ve bulmacalar ----------
 function openId(id) {
   if (G.opened.has(id)) return; G.opened.add(id);
@@ -319,12 +327,12 @@ function openId(id) {
 }
 function updateSecrets(dt) {
   const p = player;
-  for (const f of ents.fakes) { // sahte duvar: içine girince saydamlaşır, oda görünür
-    const inside = p.x > f.x0 - 0.35 && p.x < f.x1 + 0.1 && p.y < f.y1 - 0.15;
-    f.a += ((inside ? 0.22 : 1) - f.a) * Math.min(1, dt * 7);
-    for (const m of f.m.userData.mats) { m.opacity = m.userData.base * f.a; m.depthWrite = f.a > 0.97; }
-    if (inside && !f.found) { f.found = true; sfx.checkpoint(); toast('🤫 Gizli geçit buldun!'); }
-  }
+  let inU = null; // yeraltı geçidi: Bolt içerdeyse toprak yalnızca çevresinde açılır
+  for (const u of ents.unders) { const vis = L.vis[Math.floor(p.x)] ?? L.cols[Math.floor(p.x)]; if (p.x > u.x0 - 0.3 && p.x < u.x1 + 0.3 && p.y < vis - 0.25 && p.y > u.yBot - 1) inU = u; }
+  for (const u of ents.unders) { u.a += ((u === inU ? 1 : 0) - u.a) * Math.min(1, dt * 5); if (u === inU && !u.found) { u.found = true; sfx.checkpoint(); toast('🤫 Gizli geçit buldun!'); } }
+  const ua = ents.unders.reduce((m, u) => (u.a > m.a ? u : m), { a: 0 });
+  if (ua.a > 0.01) { REVEAL.p.set(p.x, p.y + 0.7, 2.7, ua.a); REVEAL.r.set(ua.x0 - 0.5, ua.x1 + 0.5, ua.yBot - 4, ua.yTop - 0.05); } else REVEAL.p.w = 0;
+  for (const bu of ents.bushes || []) { const k = (G.t + bu.x) % 5 < 0.5; bu.m.rotation.z = k ? Math.sin(G.t * 30) * 0.03 : 0; if (k && Math.random() < 0.04) dust(bu.x + (Math.random() - 0.5), bu.y + 0.9, 1); } // çalı arada kıpırdar
   for (const c of ents.chests) { const U = c.m.userData;
     if (!c.open) { U.glow.material.opacity = 0.35 + Math.sin(G.t * 4) * 0.15;
       if (G.state === 'play' && Math.abs(p.x - c.x) < 0.9 && p.y > c.y - 0.5 && p.y < c.y + 1.2) { c.open = true; G.chest = true; sfx.cage(); vibrate(50); dropCoins(c.x, c.y + 0.9, 8); burst(c.x, c.y + 0.8, 0xffd23a, 22); toast('🎁 Hazine sandığı! +8 altın'); } }
@@ -345,7 +353,7 @@ function updateSecrets(dt) {
   }
   for (const q of ents.doors) {
     if (q.d.id === 'key' && !q.d.open && G.key && Math.abs(p.x - q.d.x) < 2.4) openId('key');
-    if (q.d.open) { q.t += dt; q.m.userData.gate.position.y = -Math.min(q.d.h + 0.2, q.t * 4); }
+    if (q.d.open) { if (!q.t && q.d.id === 'key') { q.m.userData.sp.material.map = KEYLESS || q.m.userData.sp.material.map; for (let k = 0; k < 12; k++) spark(q.d.x + 0.5, q.d.y0 + q.d.h / 2, 0.8); burst(q.d.x + 0.5, q.d.y0 + q.d.h / 2, 0xffd23a, 14); } q.t += dt; q.m.userData.gate.position.y = Math.min(q.d.h + 0.2, Math.max(0, q.t - 0.25) * 2.6); if (q.t < 1.3 && Math.random() < 0.3) dust(q.d.x + 0.5, q.d.y0 + 0.2, 1); }
     else if (q.d.id === 'key' && !G.key && Math.abs(p.x - (q.d.x - 0.4)) < 0.9 && !G.lockTip) { G.lockTip = true; toast('🔒 Kilitli! Anahtar lazım'); }
   }
   // takılırsa: 30 sn sonra ipucu ve Bolt'un üstünde soru işareti
@@ -375,11 +383,18 @@ const robGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16), robMats = [0x8a96a8, 0x4
 function makeHole(theme) {
   const g = new THREE.Group(), pal = theme === 3 ? [0xc8964e, 0x3a2410] : theme === 6 ? [0x4a4070, 0x120c22] : [0x6a4a2a, 0x1e120a];
   const mound = new THREE.Group(); g.add(mound);
-  if (theme === 3 || theme === 6) { const sp = makeSprite(theme === 3 ? 'kb/hole_sand' : 'kb/hole_cave', 0.62, theme === 3 ? 256 / 135 : 256 / 149); sp.position.set(0, -0.1, 0.42); sp.renderOrder = 3; mound.add(sp); }
+  if (theme === 3 || theme === 6) { const src = makeSprite(theme === 3 ? 'kb/hole_sand' : 'kb/hole_cave', 1, 1); const mat = src.material.clone(); mat.alphaTest = 0.05; mat.depthWrite = false; mat.transparent = true;
+    const sp = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2 / (theme === 3 ? 256 / 135 : 256 / 149)), mat); sp.rotation.x = -Math.PI / 2 + 0.45; sp.position.set(0, 0.04, 0.3); sp.renderOrder = 3; mound.add(sp); }
   else { const pit = new THREE.Mesh(new THREE.CircleGeometry(0.55, 24), new THREE.MeshBasicMaterial({ color: pal[1], toneMapped: false })); pit.rotation.x = -Math.PI / 2; pit.scale.set(1.25, 0.55, 1); pit.position.set(0, 0.02, 0.15); g.add(pit);
     for (let i = 0; i < 7; i++) { const a = (i / 6) * Math.PI; const r = new THREE.Mesh(new THREE.SphereGeometry(0.13 + Math.random() * 0.06, 8, 6), new THREE.MeshStandardMaterial({ color: pal[0], roughness: 1 })); r.position.set(Math.cos(a) * 0.7, Math.random() * 0.06, 0.45 + Math.sin(a) * 0.12); r.scale.y = 0.7; mound.add(r); } }
-  const eyes = new THREE.Group(); for (const dx of [-0.13, 0.13]) { const e2 = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe14a, toneMapped: false })); e2.position.set(dx, 0.05, 0.5); eyes.add(e2); } g.add(eyes);
+  const eyes = new THREE.Group(); for (const dx of [-0.13, 0.13]) { const e2 = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe14a, toneMapped: false })); e2.position.set(dx, 0.12, 0.3); eyes.add(e2); } g.add(eyes);
   g.userData = { eyes, mound }; toActor(g); return g;
+}
+/** Toprak altında ilerleyen kabarma (yılan/köstebek bir yuvadan öbürüne giderken) */
+function makeBump(theme) {
+  const g = new THREE.Group(), col = theme === 3 ? 0xd8a860 : theme === 6 ? 0x5a4a80 : 0x7a5a3a;
+  for (let i = 0; i < 4; i++) { const r = new THREE.Mesh(new THREE.SphereGeometry(0.2 - i * 0.03, 8, 6), new THREE.MeshStandardMaterial({ color: col, roughness: 1 })); r.position.set(-i * 0.28, 0.02, 0.3 + (i % 2) * 0.15); r.scale.y = 0.55; g.add(r); }
+  return g;
 }
 /** İki vuruşluk düşman: ilk vuruşta şekil değişmez, sersemler (yıldızlar, sallanma, soluk renk) */
 function stunLook(e, dt, end = false) {
@@ -395,7 +410,7 @@ function showPips(e) {
   e.pips.children[0].material = e.pips.children[0].material.clone(); e.pips.children[0].material.color.setHex(0x333333); e.pipT = 1.6;
 }
 function killEnemy(e, fire) {
-  e.alive = false; e.squash = 0; e.burn = fire; if (e.stars) e.stars.visible = false; if (e.pips) e.pips.visible = false;
+  e.alive = false; e.squash = 0; e.burn = fire; if (e.holes) { e.hole = e.holes.reduce((m, h) => (Math.abs(h.x - e.x) < Math.abs(m.x - e.x) ? h : m)).m; e.bump.visible = false; } if (e.stars) e.stars.visible = false; if (e.pips) e.pips.visible = false;
   e.dk = ROBOT.has(e.look) ? 'parts' : HIDE.has(e.look) ? 'sink' : FLY.has(e.look) ? 'spin' : 'flip';
   e.flipDir = player.x < e.x ? -1 : 1;
 }
@@ -431,16 +446,28 @@ const groundUnder = (x, y) => L.solid(Math.floor(x), Math.floor(y - 0.5)) || L.o
 function updateEnemies(dt) {
   for (const e of ents.enemies) {
     if (!e.alive) { if (!e.gone) dieAnim(e, dt); continue; }
-    if (HIDE.has(e.look)) { // kumdan çıkar (2,6 sn) ve batar (1,5 sn); battığında zararsız ve vurulamaz
-      e.cyc = (e.cyc ?? e.ph) + dt; const c = e.cyc % 4.1; const up = c < 1.5 ? 0 : c < 1.9 ? (c - 1.5) / 0.4 : c < 3.7 ? 1 : 1 - (c - 3.7) / 0.4;
-      if (!(e.curled > 0)) { e.m.children[0].position.y = -(e.h + 0.5) * (1 - up); e.m.children[0].scale.y = 1; e.hidden = up < 0.35; if (up > 0 && up < 1 && Math.random() < 0.3) dust(e.x, e.y, 1); }
-      else { e.hidden = false; e.m.children[0].position.y = 0; }
-      const warn = !(e.curled > 0) && c > 1.0 && c < 1.5; // çıkmadan önce uyarı: yuva titrer, toprak sıçrar
-      if (e.hole) { const H = e.hole.userData; e.hole.position.set(e.x + (warn ? Math.sin(G.t * 60) * 0.05 : 0), e.y, 0); H.eyes.visible = e.hidden && !warn && Math.floor(G.t * 1.3 + e.ph) % 3 !== 0; H.mound.scale.y = warn ? 1.08 + Math.sin(G.t * 40) * 0.08 : 1; if (warn && Math.random() < 0.35) dust(e.x + (Math.random() - 0.5) * 0.8, e.y + 0.1, 1); }
+    if (HIDE.has(e.look)) { // yuvadan çıkar, bekler, dalar, toprağın altından öbür yuvaya gider, uyarı verip çıkar
+      const H = e.holes; let warn = false;
+      if (!(e.curled > 0)) {
+        e.ht += dt; const far = H.length > 1 ? Math.abs(H[1].x - H[0].x) : 0;
+        const T = { out: 2.6, dive: 0.4, travel: H.length > 1 ? Math.max(0.6, far / 3) : 0.9, warn: 0.55, rise: 0.4 };
+        if (e.ht > T[e.hs]) { e.ht = 0; e.hs = { out: 'dive', dive: 'travel', travel: 'warn', warn: 'rise', rise: 'out' }[e.hs]; if (e.hs === 'travel') { e.from = e.x; if (H.length > 1) e.hi = 1 - e.hi; } }
+        const up = e.hs === 'out' ? 1 : e.hs === 'dive' ? 1 - e.ht / 0.4 : e.hs === 'rise' ? e.ht / 0.4 : 0;
+        if (e.hs === 'travel') { const tx = H[e.hi].x, k = Math.min(1, e.ht / T.travel); e.x = e.from + (tx - e.from) * k; if (tx !== e.from) e.vx = Math.sign(tx - e.from) * Math.abs(e.vx); if (Math.random() < 0.4) dust(e.x, e.y + 0.05, 1); }
+        e.bump.visible = e.hs === 'travel' && H.length > 1; e.bump.position.set(e.x, e.y, 0); e.bump.scale.x = Math.sign(e.vx) || 1;
+        e.m.children[0].position.y = -(e.h + 0.5) * (1 - up); e.hidden = up < 0.35;
+        if ((e.hs === 'dive' || e.hs === 'rise') && Math.random() < 0.5) dust(e.x, e.y + 0.1, 2);
+        warn = e.hs === 'warn';
+      } else { e.hidden = false; e.m.children[0].position.y = 0; e.bump.visible = false; }
+      for (const h of H) { const U = h.m.userData, here = Math.abs(h.x - e.x) < 0.35;
+        h.m.position.x = h.x + (warn && here ? Math.sin(G.t * 60) * 0.05 : 0);
+        U.eyes.visible = here && e.hidden && e.hs !== 'travel' && !warn && Math.floor(G.t * 1.3 + e.ph) % 3 !== 0;
+        U.mound.scale.y = warn && here ? 1.08 + Math.sin(G.t * 40) * 0.08 : 1; if (warn && here && Math.random() < 0.35) dust(h.x + (Math.random() - 0.5) * 0.8, e.y + 0.1, 1); }
     }
     const nx = e.x + e.vx * (HIDE.has(e.look) ? 0.5 : 1) * dt, front = nx + Math.sign(e.vx) * e.w / 2;
     let moving = 0;
     if (e.curled > 0) { e.curled -= dt; stunLook(e, dt); if (e.curled <= 0) stunLook(e, dt, true); }
+    else if (HIDE.has(e.look)) { /* devriye yok: yuvalar arası toprağın altından gider */ }
     else if (e.wait > 0) { e.wait -= dt; if (e.wait <= 0) e.vx = -e.vx; } // kenarda kısa durup döner
     else if ((e.vx < 0 && nx <= e.x0) || (e.vx > 0 && nx >= e.x1) || L.solid(Math.floor(front), Math.floor(e.y + 0.3)) || !groundUnder(front, e.y)) e.wait = 0.35;
     else { e.x = nx; moving = e.vx; }
@@ -1149,7 +1176,7 @@ function autopilot() {
   autoHold -= 1 / 60; if (autoHold <= 0 && p.vy < 6) input.jump = false;
 }
 
-window.KB2 = { tpTest(v, t) { const e = { x: L.end.x, y: L.end.y }; if (!window.__fx || window.__fx.kind !== v) { window.__fx = makeTeleport(v, levelRoot, e.x, e.y); bolt.position.set(e.x, e.y, 0); bolt.scale.setScalar(BOLT_S); bolt.visible = true; bolt.rotation.set(0, 0.8, 0); } const fx = window.__fx; while (fx.t < t) { updateTeleport(fx, bolt, BOLT_S, 1 / 60, spark); updateParts(1 / 60); } }, get anim() { return anim; }, G, input, ents, get L() { return L; }, get player() { return player; }, load: loadLevel, save, tp: (x) => { player.x = x; player.y = L.cols[Math.floor(x)] + 0.05; player.vx = player.vy = 0; camSnap = true; } };
+window.KB2 = { REVEAL, tpTest(v, t) { const e = { x: L.end.x, y: L.end.y }; if (!window.__fx || window.__fx.kind !== v) { window.__fx = makeTeleport(v, levelRoot, e.x, e.y); bolt.position.set(e.x, e.y, 0); bolt.scale.setScalar(BOLT_S); bolt.visible = true; bolt.rotation.set(0, 0.8, 0); } const fx = window.__fx; while (fx.t < t) { updateTeleport(fx, bolt, BOLT_S, 1 / 60, spark); updateParts(1 / 60); } }, get anim() { return anim; }, G, input, ents, get L() { return L; }, get player() { return player; }, load: loadLevel, save, tp: (x) => { player.x = x; player.y = L.cols[Math.floor(x)] + 0.05; player.vx = player.vy = 0; camSnap = true; } };
 
 (async function boot() {
   bindControls();

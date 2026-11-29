@@ -16,7 +16,7 @@ P.JUMP = Math.sqrt(2 * P.G_UP * P.JUMP_H);
 P.SPRING = Math.sqrt(2 * P.G_UP * P.SPRING_H);
 P.STOMP = Math.sqrt(2 * P.G_UP * P.STOMP_H);
 // zıplatan mantar türleri (Mantar Ormanı): 1 pembe az, 2 turkuaz orta, 3 altın çok
-P.BOUNCE_H = { 1: 4.0, 2: 5.4, 3: 7.6 };
+P.BOUNCE_H = { 1: 4.0, 2: 5.4, 3: 7.6, 4: 10.6 }; // 4: gizli süper yay
 P.springV = (kind) => Math.sqrt(2 * P.G_UP * (P.BOUNCE_H[kind] || P.SPRING_H));
 // spor bulutu: içindeyken yukarı süzülür (yerçekimini yener, hız sınırlı)
 P.SPORE_LIFT = 95; P.SPORE_MAX = 4.6; P.STORM = 2.0; P.BELT = 2.4;

@@ -12,7 +12,7 @@ export function buildLevel(n) {
   const def = LEVELS[n - 1];
   const L = {
     n, name: def.name, world: Math.ceil(n / 20), chase: !!def.chase, dark: !!def.dark, w: 0, cols: [], plats: [], crates: new Map(), bridges: [], rafts: [], coins: [], enemies: [], cages: [],
-    springs: [], spores: [], crumbles: [], sands: [], storms: [], ices: [], icicles: [], iceb: new Map(), belts: [], lasers: [], lights: [], thorns: [], hearts: [], rides: [], secrets: [], chests: [], switches: [], doors: [], fakes: [], hidbridges: [], puzzles: [], bushes: [], star: null, signs: [], decos: [], vines: [], checkpoints: [], end: null, boss: null, start: { x: 2.5, y: 2 }, ship: false,
+    springs: [], spores: [], crumbles: [], sands: [], storms: [], ices: [], icicles: [], iceb: new Map(), belts: [], lasers: [], lights: [], thorns: [], hearts: [], owx: [], ceil: new Set(), vis: [], unders: [], tunnels: [], rides: [], secrets: [], chests: [], switches: [], doors: [], fakes: [], hidbridges: [], puzzles: [], bushes: [], star: null, signs: [], decos: [], vines: [], checkpoints: [], end: null, boss: null, start: { x: 2.5, y: 2 }, ship: false,
   };
   const b = {
     x: 0, at: 0, h: 2,
@@ -78,32 +78,47 @@ export function buildLevel(n) {
     rowR(dx, dy, n, step = 1) { for (let i = 0; i < n; i++) L.coins.push({ x: b.at + dx + i * step + 0.5, y: b.h + dy + 0.75 }); return b; },
     springR(dx, dy = 0, kind = null) { L.springs.push({ x: b.at + dx + 0.5, y: b.h + dy, kind }); return b; },
     // ---- gizli geçitler ----
-    /** Gizli oda: w genişliğinde, zeminden 2 yüksek tepe; soldan rw karesi sahte duvar (içinden yürünür, üstüne basılır).
-     *  crack: girişte şimşekle kırılan çatlak taş. İçinde hazine sandığı ve altınlar. */
-    secretHill(w, rw, crack = false) {
-      b.at = b.x; const base = b.h, T = base + 2;
-      for (let i = 0; i < w; i++) L.cols[b.x++] = i < rw ? base : T;
-      L.fakes.push({ x0: b.at, x1: b.at + rw, y0: base, y1: T });
-      L.chests.push({ x: b.at + rw - 1.2, y: base });
-      for (let x = b.at + 1.5; x < b.at + rw - 2.4; x += 1.1) L.coins.push({ x, y: base + 0.75, secret: true });
-      if (crack) for (let i = 0; i < 2; i++) L.iceb.set(`${b.at},${base + i}`, { x: b.at, y: base + i, crack: true }); // tek vuruşta bütün sütun kırılır
-      L.secrets.push({ x0: b.at, x1: b.at + rw, kind: crack ? 'crack' : 'fake' });
-      for (let x = b.at - 3; x < b.at; x += 1) L.coins.push({ x: x + 0.5, y: base + 0.75, hint: true }); // ipucu: duvara giden altın dizisi
+    /** Gizli yeraltı geçidi: dışarıdan sıradan bir tepe (ek yeri yok). Sol yüzündeki sahte duvardan girilir (crack: önce şimşekle kır),
+     *  kuyudan aşağı inilir; zeminin altında sola (sandık) ve sağa (altın + kalp) kollar; çıkış ileride, yayla tepenin üstüne fırlanır. */
+    secretCave(crack = false) {
+      b.at = b.x; const S = b.x, base = b.h, T = base + 2, D = base - 3, set = (x, y) => L.ceil.add(`${x},${y}`);
+      const col = (x, h, vis) => { L.cols[x] = h; L.vis[x] = vis; };
+      for (let x = S - 8; x < S; x++) { col(x, D, base); for (let y = D + 2; y < base; y++) set(x, y); }       // sol kol (yüzeyin altında)
+      for (let x = S; x < S + 3; x++) { col(x, D, T); for (let y = D + 2; y < base; y++) set(x, y); }          // giriş odası (zemini kapalı)
+      for (let x = S + 3; x < S + 5; x++) col(x, D, T);                                                       // kuyu
+      for (let x = S + 5; x < S + 15; x++) { col(x, D, T); for (let y = D + 2; y < T; y++) set(x, y); }       // sağ kol (tepenin altında)
+      for (let x = S + 15; x < S + 17; x++) col(x, D, T);                                                     // çıkış kuyusu
+      col(S + 17, T, T); b.x = S + 18;
+      L.owx.push({ x0: S - 0.02, x1: S + 5, y: T, fake: true }, { x0: S + 15, x1: S + 17.02, y: T, fake: true });
+      L.springs.push({ x: S + 15.6, y: D, kind: 3 });
+      L.chests.push({ x: S - 6.8, y: D });
+      for (let x = S - 5; x < S - 1; x += 1.2) L.coins.push({ x, y: D + 0.75, secret: true });
+      for (let x = S + 6; x < S + 14; x += 1.2) L.coins.push({ x, y: D + 0.75, secret: true });
+      L.hearts.push({ x: S + 11.5, y: D + 0.8, secret: true });
+      L.coins.push({ x: S - 1.6, y: base + 0.75, hint: true }, { x: S + 0.6, y: base + 0.75, hint: true }); // ipucu: duvarın içine giden altın
+      if (crack) for (let i = 0; i < 2; i++) L.iceb.set(`${S},${base + i}`, { x: S, y: base + i, crack: true });
+      L.unders.push({ x0: S - 8, x1: S + 17, yTop: T, yBot: D, enter: S });
+      L.secrets.push({ x0: S - 8, x1: S + 17, kind: crack ? 'crack' : 'fake' });
       b.h = T; return b;
     },
-    /** Gizli yay: çalının arkasında yay; çok yüksekteki gizli kayaya fırlatır (sandık + altın) */
+    /** Gizli yay: çalının tam arkasında; ekranın üstünde görünmeyen gizli ada (sandık, altın, kalp) */
     hiddenSpring(dx) {
-      const x = b.at + dx + 0.5; L.springs.push({ x, y: b.h, kind: 3, hidden: true }); L.bushes.push({ x, y: b.h });
-      const top = b.h + 7.4; L.plats.push({ x: b.at + dx - 1, y: top - 1, w: 4 }); L.chests.push({ x: b.at + dx + 1.5, y: top });
-      for (let i = 0; i < 3; i++) L.coins.push({ x: b.at + dx - 0.3 + i * 1.0, y: top + 0.75, secret: true });
-      for (let i = 0; i < 3; i++) L.coins.push({ x, y: b.h + 2.4 + i * 1.4, secret: true }); // yay sütunu üstünde ipucu altınlar
-      L.secrets.push({ x0: x - 1, x1: x + 3, kind: 'spring' }); return b;
+      const x = b.at + dx + 0.5; L.springs.push({ x, y: b.h, kind: 4, hidden: true }); L.bushes.push({ x, y: b.h });
+      const top = b.h + 9.6; L.plats.push({ x: b.at + dx - 2, y: top - 1, w: 5 }); L.chests.push({ x: b.at + dx + 2.2, y: top });
+      for (let i = 0; i < 3; i++) L.coins.push({ x: b.at + dx - 1.3 + i * 1.1, y: top + 0.75, secret: true });
+      L.hearts.push({ x: b.at + dx + 0.3, y: top + 1.6, secret: true });
+      L.secrets.push({ x0: x - 2, x1: x + 3, kind: 'spring' }); return b;
+    },
+    /** Tünel: [dx0, dx1) üstünde yerden h yükseklikte başlayan, ekranın dışına uzanan kaya kütlesi (üstünden atlanmaz) */
+    tunnel(dx0, dx1, h = 3) {
+      const x0 = b.at + dx0, x1 = b.at + dx1; for (let x = x0; x < x1; x++) for (let y = b.h + h; y < b.h + h + 16; y++) L.ceil.add(`${x},${y}`);
+      L.tunnels.push({ x0, x1, y0: b.h, h }); return b;
     },
     // ---- bulmacalar ----
     button(dx, id, dy = 0) { L.switches.push({ kind: 'button', x: b.at + dx + 0.5, y: b.h + dy, id }); return b; },
-    door(dx, id, h = 3, pillar = 6) { L.doors.push({ x: b.at + dx, y0: b.h, h, id, pillar }); return b; },
+    door(dx, id, h = 3, pillar = 0) { L.doors.push({ x: b.at + dx, y0: b.h, h, id, pillar }); return b; },
     lever(dx, id, toggles) { L.switches.push({ kind: 'lever', x: b.at + dx + 0.5, y: b.h, id, toggles }); return b; },
-    laserS(dx, id) { L.lasers.push({ x: b.at + dx + 0.5, y: b.h, h: 3.2, ph: 0, sid: id }); return b; },
+    laserS(dx, id, h = 3) { L.lasers.push({ x: b.at + dx + 0.5, y: b.h, h, ph: 0, sid: id }); return b; },
     key(dx, dy = 0) { L.switches.push({ kind: 'key', x: b.at + dx + 0.5, y: b.h + dy, id: 'key' }); return b; },
     stone(dx, id, sym, order) { L.switches.push({ kind: 'stone', x: b.at + dx + 0.5, y: b.h, id, sym, order }); return b; },
     hidBridge(x0, x1, y, id) { L.hidbridges.push({ x0, x1, y, id }); return b; },
@@ -122,10 +137,11 @@ export function buildLevel(n) {
   const cols = L.cols;
   L.solid = (x, y) => {
     if (x < 0 || x >= L.w) return y < 40; // kenar duvarları
+    const hc = cols[x]; if (hc && y < hc && y > -9) return true; // (yeraltı geçitlerinde zemin 0'ın altına inebilir)
     if (y < 0) return false;
-    if (y < cols[x]) return true;
     if (L.crates.has(`${x},${y}`)) return true;
     if (L.iceb.has(`${x},${y}`)) return true;
+    if (L.ceil.size && L.ceil.has(`${x},${y}`)) return true;
     if (L.doors.length) for (const d of L.doors) if (x === d.x && ((!d.open && y >= d.y0 && y < d.y0 + d.h) || (y >= d.y0 + d.h && y < d.y0 + d.h + d.pillar))) return true;
     return false;
   };
@@ -133,7 +149,7 @@ export function buildLevel(n) {
   // yüzen kayalar tek yönlü: alttan geçilir, üstüne basılır
   L.oneway = [...L.bridges.map((s) => ({ ...s })), ...L.plats.map((p) => ({ x0: p.x - 0.05, x1: p.x + p.w + 0.05, y: p.y + 1, plat: true }))];
   for (const r of L.rafts) { r.s = { x0: r.x, x1: r.x + r.w, y: r.t, dx: 0 }; r.ph = 0; L.oneway.push(r.s); }
-  for (const f of L.fakes) L.oneway.push({ x0: f.x0 - 0.02, x1: f.x1, y: f.y1, fake: true }); // sahte duvarın üstüne basılır
+  L.oneway.push(...L.owx);
   for (const R of L.rides) { R.s = { x0: R.cx0 - R.w / 2, x1: R.cx0 + R.w / 2, y: R.cy0, ride: R }; R.cx = R.cx0; R.cy = R.cy0; L.oneway.push(R.s); }
   for (const c of L.crumbles) { c.s = { x0: c.x - 0.05, x1: c.x + c.w + 0.05, y: c.y, crumble: true }; L.oneway.push(c.s); }
   L.groundAt = (x) => cols[Math.floor(x)] || 0;
