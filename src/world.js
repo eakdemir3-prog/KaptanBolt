@@ -425,7 +425,7 @@ export function makeIcicle() {
   mats();
   const g = new THREE.Group();
   const cave = THEME.n === 6;
-  const rock = sprite(cave ? 'w6/stalactite' : 'w4/plat', cave ? 1.1 : 0.75, cave ? 330 / 243 : 481 / 218); rock.position.set(0, cave ? -0.6 : -0.15, -0.1); g.add(rock);
+  const rock = sprite(cave ? 'kb/stalac' : 'w4/plat', cave ? 1.9 : 0.75, cave ? 116 / 248 : 481 / 218); rock.position.set(0, cave ? -0.55 : -0.15, -0.1); g.add(rock);
   if (cave) { // kaya, tavandan inen uzun bir sarkıt gövdesinin ucunda asılı: kamera nereye giderse gitsin tavana bağlı görünür
     const t = canvasTex(64, 256, (c, W, H) => { const gg = c.createLinearGradient(0, 0, W, 0); gg.addColorStop(0, '#2a2258'); gg.addColorStop(0.35, '#5a4a9a'); gg.addColorStop(0.6, '#4a3c88'); gg.addColorStop(1, '#221a48'); c.fillStyle = gg; c.fillRect(0, 0, W, H);
       c.strokeStyle = 'rgba(20,10,40,0.6)'; c.lineWidth = 2; for (let y = 10; y < H; y += 22 + Math.random() * 18) { c.beginPath(); c.moveTo(6, y); c.quadraticCurveTo(W / 2, y + 6, W - 6, y - 3); c.stroke(); }
@@ -552,17 +552,17 @@ export function makeRaft(w) {
   if (alt) { const W = w + 0.3, h = W / alt[1]; const s = sprite(alt[0], h, alt[1]); s.position.set(w / 2, -h * alt[2], 0.1); g.add(s); return g; }
   const h = w / ASPECT.raft; const s = sprite('raft', h, ASPECT.raft); s.position.set(w / 2, -h * 0.72, 0.1); g.add(s); return g;
 }
-/** Maden rayı (mağara): ray şeridi, altında çukura inen ahşap direkler, uçlarda tampon */
+/** Maden rayı (çizim): yandan ray şeridi (dikişsiz tekrar), altında ahşap destekler, uçlarda tampon */
 export function makeRail(x0, x1, y) {
-  mats(); const g = new THREE.Group(), L2 = x1 - x0, h = 0.42;
-  const t = TL.load('props/w6/rail.webp'); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(L2 / (h * 460 / 129), 1);
+  const g = new THREE.Group(), L2 = x1 - x0, h = 0.42;
+  const t = TL.load('props/kb/rail_side.webp'); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(L2 / (h * 1086 / 150), 1);
   const rail = new THREE.Mesh(new THREE.PlaneGeometry(L2, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.3, toneMapped: false }));
-  rail.position.set(x0 + L2 / 2, y - h / 2, 0.02); g.add(rail);
-  const wood = new THREE.MeshBasicMaterial({ color: 0x5a3c22, toneMapped: false }), dark = new THREE.MeshBasicMaterial({ color: 0x3a2614, toneMapped: false });
-  const n = Math.max(2, Math.round(L2 / 3)); for (let i = 0; i <= n; i++) { const px = x0 + 0.3 + (L2 - 0.6) * (i / n);
-    const post = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 9), wood); post.position.set(px, y - h - 4.5, -0.05); g.add(post);
-    if (i < n) { const br = new THREE.Mesh(new THREE.PlaneGeometry(0.1, Math.hypot((L2 - 0.6) / n, 1.6)), dark); br.position.set(px + (L2 - 0.6) / n / 2, y - h - 1.0, -0.06); br.rotation.z = Math.atan2((L2 - 0.6) / n, 1.6); g.add(br); } }
-  for (const ex of [x0, x1]) { const b = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.7), new THREE.MeshBasicMaterial({ color: 0xb02a1a, toneMapped: false })); b.position.set(ex, y - 0.05, 0.03); g.add(b); }
+  rail.position.set(x0 + L2 / 2, y - h / 2 + 0.05, 0.02); g.add(rail);
+  const wood = new THREE.MeshBasicMaterial({ color: 0x6a4626, toneMapped: false });
+  const n = Math.max(2, Math.round(L2 / 3)); for (let i = 0; i <= n; i++) { const px = x0 + 0.4 + (L2 - 0.8) * (i / n);
+    const ps = sprite('kb/post', 2.3, 190 / 232); ps.position.set(px, y - h - 2.25, -0.05); if (i % 2) ps.scale.x = -1; g.add(ps);
+    const low = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 8), wood); low.position.set(px + (i % 2 ? 0.55 : -0.55) * 0.82, y - h - 2.25 - 4, -0.06); g.add(low); }
+  for (const [ex, f] of [[x0, -1], [x1, 1]]) { const b = sprite('kb/bumper', 0.62, 255 / 154); b.position.set(ex + f * 0.25, y - 0.05, 0.04); g.add(b); }
   return g;
 }
 export function makeThorns(w) {
@@ -626,80 +626,63 @@ export function makeFakeWall(x0, x1, top) {
 let _crackT = null;
 export function makeCrackBlock() {
   if (!_crackT) _crackT = canvasTex(128, 128, (c, W, H) => { const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#9a8a7a'); g.addColorStop(1, '#6a5a4c'); c.fillStyle = g; c.fillRect(0, 0, W, H); c.strokeStyle = '#3a2c20'; c.lineWidth = 6; c.strokeRect(3, 3, W - 6, H - 6); c.lineWidth = 3.5; c.beginPath(); c.moveTo(64, 6); c.lineTo(52, 40); c.lineTo(74, 66); c.lineTo(48, 98); c.lineTo(60, 124); c.moveTo(52, 40); c.lineTo(22, 52); c.moveTo(74, 66); c.lineTo(108, 80); c.stroke(); c.fillStyle = 'rgba(255,230,140,0.9)'; c.beginPath(); c.arc(74, 66, 5, 0, 7); c.fill(); }, false);
-  const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1.0), new THREE.MeshStandardMaterial({ map: _crackT, roughness: 0.9 })); m.position.y = 0.5; const g = new THREE.Group(); g.add(m); return g;
+  const m = sprite('kb/crack', 1.04, 219 / 206); m.position.set(0.5, -0.02, 0.55); const g = new THREE.Group(); g.add(m); return g;
 }
-/** Hazine sandığı: gövde, altın şeritler, açılan kapak */
+/** Hazine sandığı (çizim): kapalı/açık iki resim; parıltı */
 export function makeChest() {
-  const g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0x8a4e22, roughness: 0.7 }), gold = new THREE.MeshStandardMaterial({ color: 0xffc531, metalness: 0.7, roughness: 0.3, emissive: 0x4a3000 });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.55, 0.62), wood); body.position.y = 0.28; g.add(body);
-  for (const x of [-0.3, 0.3]) { const band = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.57, 0.64), gold); band.position.set(x, 0.28, 0); g.add(band); }
-  const lidP = new THREE.Group(); lidP.position.set(0, 0.56, -0.31); g.add(lidP);
-  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.95, 16, 1, false, 0, Math.PI), wood); lid.rotation.z = Math.PI / 2; lid.position.z = 0.31; lidP.add(lid);
-  const lock = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.05), gold); lock.position.set(0, 0.45, 0.33); g.add(lock);
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshBasicMaterial({ map: glowTex(), color: 0xffd23a, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); glow.position.set(0, 0.6, 0.2); g.add(glow);
-  g.userData = { lidP, glow }; return g;
-}
-/** Basınç düğmesi */
-export function makeButton() {
   const g = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.12, 20), new THREE.MeshStandardMaterial({ color: 0x4a4a55, metalness: 0.5, roughness: 0.5 })); base.position.y = 0.06; g.add(base);
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.32, 0.16, 20), new THREE.MeshStandardMaterial({ color: 0xe03a2a, emissive: 0x400000 })); cap.position.y = 0.18; g.add(cap);
-  g.userData = { cap }; return g;
+  const shut = sprite('kb/chest', 0.82, 228 / 194); shut.position.z = 0.05; g.add(shut);
+  const open = sprite('kb/chest_open', 0.82 * (228 / 194) / (211 / 224), 211 / 224); open.position.z = 0.05; open.visible = false; g.add(open);
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), new THREE.MeshBasicMaterial({ map: glowTex(), color: 0xffd23a, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); glow.position.set(0, 0.55, -0.05); g.add(glow);
+  g.userData = { glow, setOpen: () => { shut.visible = false; open.visible = true; } }; return g;
 }
-/** Kapı: alt kısım açılan demir parmaklık, üstte kalıcı taş sütun */
+/** Basınç düğmesi (çizim): kırmızı/yeşil */
+export function makeButton() {
+  const g = new THREE.Group(), W = 0.72;
+  const up = sprite('kb/btn', W / (235 / 172), 235 / 172); g.add(up);
+  const dn = sprite('kb/btn_on', W / (230 / 136), 230 / 136); dn.visible = false; g.add(dn);
+  g.userData = { press: () => { up.visible = false; dn.visible = true; } }; return g;
+}
+/** Kapı (çizim): parmaklıklı kapı açılınca yere iner; üstte kalıcı taş sütun */
 export function makeDoor(h, pillar, lock = false) {
-  const g = new THREE.Group(), iron = new THREE.MeshStandardMaterial({ color: lock ? 0x8a6a2a : 0x3a3f4a, metalness: 0.7, roughness: 0.4 });
-  const gate = new THREE.Group(); g.add(gate);
-  for (let i = 0; i < 4; i++) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, h, 8), iron); bar.position.set(0.15 + i * 0.23, h / 2, 0); gate.add(bar); }
-  for (const y of [0.3, h / 2, h - 0.2]) { const bm = new THREE.Mesh(new THREE.BoxGeometry(1, 0.12, 0.16), iron); bm.position.set(0.5, y, 0); gate.add(bm); }
-  if (lock) { const lk = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.4, 0.2), new THREE.MeshStandardMaterial({ color: 0xffc531, metalness: 0.8, roughness: 0.3 })); lk.position.set(0.5, h / 2, 0.15); gate.add(lk); }
-  const stone = new THREE.Mesh(new THREE.BoxGeometry(1.06, pillar, 1.4), new THREE.MeshStandardMaterial({ color: 0x6a6070, roughness: 0.95, map: _crackT || null })); stone.position.set(0.5, h + pillar / 2, 0); g.add(stone);
+  const g = new THREE.Group(), gate = new THREE.Group(); g.add(gate);
+  const sp = sprite(lock ? 'kb/gate_lock' : 'kb/gate', h + 0.3, 1.3 / (h + 0.3)); sp.position.set(0.5, 0, 0.05); gate.add(sp);
+  if (!_crackT) makeCrackBlock();
+  const stone = new THREE.Mesh(new THREE.BoxGeometry(1.06, pillar, 1.4), new THREE.MeshStandardMaterial({ color: 0x8a8090, roughness: 0.95 })); stone.position.set(0.5, h + pillar / 2 + 0.25, -0.1); g.add(stone);
   g.userData = { gate }; return g;
 }
-/** Şalter: kol sağa/sola yatar; ışığı yeşil/kırmızı */
+/** Şalter (çizim): sola/sağa iki resim; üstünde harf etiketi */
 export function makeLever(label) {
   const g = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.3, 0.4), new THREE.MeshStandardMaterial({ color: 0x4a4a55, metalness: 0.5 })); base.position.y = 0.15; g.add(base);
-  const arm = new THREE.Group(); arm.position.y = 0.28; g.add(arm);
-  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.75, 8), new THREE.MeshStandardMaterial({ color: 0xb0b0b8, metalness: 0.7 })); stick.position.y = 0.37; arm.add(stick);
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), new THREE.MeshStandardMaterial({ color: 0xe03a2a })); knob.position.y = 0.76; arm.add(knob);
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff3a3a, toneMapped: false })); lamp.position.set(0, 0.32, 0.22); g.add(lamp);
-  const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshBasicMaterial({ map: textTex(label, '#ffe14a'), transparent: true, depthWrite: false, toneMapped: false })); tag.position.set(0, 1.35, 0.3); g.add(tag);
-  g.userData = { arm, lamp }; return g;
+  const l = sprite('kb/lever_l', 0.85, 224 / 199); g.add(l);
+  const r = sprite('kb/lever_r', 0.85, 227 / 199); r.visible = false; g.add(r);
+  const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshBasicMaterial({ map: textTex(label, '#ffe14a'), transparent: true, depthWrite: false, toneMapped: false })); tag.position.set(0, 1.25, 0.3); g.add(tag);
+  g.userData = { set: (on) => { l.visible = !on; r.visible = on; } }; return g;
 }
 export function textTex(txt, color = '#fff', bg = 'rgba(20,20,40,0.85)') {
   return canvasTex(64, 64, (c, W, H) => { c.fillStyle = bg; c.beginPath(); c.arc(32, 32, 30, 0, 7); c.fill(); c.fillStyle = color; c.font = 'bold 40px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, 32, 34); }, false);
 }
-/** Anahtar */
+/** Anahtar (çizim) */
 export function makeKey() {
-  const g = new THREE.Group(), gold = new THREE.MeshStandardMaterial({ color: 0xffc531, metalness: 0.8, roughness: 0.25, emissive: 0x5a3a00 });
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.05, 8, 20), gold); ring.position.set(-0.22, 0, 0); g.add(ring);
-  const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.07, 0.07), gold); shaft.position.set(0.15, 0, 0); g.add(shaft);
-  for (const x of [0.28, 0.36]) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, 0.07), gold); t.position.set(x, -0.08, 0); g.add(t); }
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshBasicMaterial({ map: glowTex(), color: 0xffd23a, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); glow.position.z = -0.1; g.add(glow);
+  const g = new THREE.Group(); const k = sprite('kb/key', 0.8, 209 / 219); k.position.y = -0.4; g.add(k);
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.MeshBasicMaterial({ map: glowTex(), color: 0xffd23a, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); glow.position.z = -0.1; g.add(glow);
   return g;
 }
-/** Sembollü ışık taşı (▲ ● ■) */
+/** Sembollü ışık taşı (çizim: ▲ ● ■) + parıltı */
 export function makeStone(sym) {
-  const g = new THREE.Group();
-  const rock = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.48, 0.9, 7), new THREE.MeshStandardMaterial({ color: 0x5a5a6a, roughness: 0.9 })); rock.position.y = 0.45; g.add(rock);
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), new THREE.MeshBasicMaterial({ map: symTex(sym), transparent: true, depthWrite: false, toneMapped: false })); face.position.set(0, 0.5, 0.45); g.add(face);
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial({ map: glowTex(), color: 0x7affea, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); glow.position.set(0, 0.55, 0.3); g.add(glow);
-  g.userData = { face, glow }; return g;
+  const g = new THREE.Group(); const st = sprite(`kb/rune_${sym}`, 1.05, 190 / 207); g.add(st);
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshBasicMaterial({ map: glowTex(), color: 0x7affea, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); glow.position.set(0, 0.55, 0.1); g.add(glow);
+  g.userData = { glow }; return g;
 }
 export function symTex(sym, color = '#7affea') {
   return canvasTex(64, 64, (c) => { c.fillStyle = color; c.strokeStyle = '#102030'; c.lineWidth = 4; c.beginPath();
     if (sym === 'tri') { c.moveTo(32, 8); c.lineTo(58, 54); c.lineTo(6, 54); c.closePath(); } else if (sym === 'circ') c.arc(32, 32, 24, 0, 7); else c.rect(9, 9, 46, 46);
     c.fill(); c.stroke(); }, false);
 }
-/** Sıra tabelası: sembolleri sırayla gösterir */
+/** Sıra tabelası (çizim tabla) üstünde sırayla semboller */
 export function makeOrderSign(syms) {
-  const t = canvasTex(256, 96, (c, W, H) => { c.fillStyle = '#5a3a1e'; c.fillRect(0, 0, W, H); c.strokeStyle = '#2a1a0a'; c.lineWidth = 6; c.strokeRect(3, 3, W - 6, H - 6);
-    syms.forEach((s, i) => { const x = 40 + i * 88, y = 48; c.fillStyle = '#7affea'; c.strokeStyle = '#102030'; c.lineWidth = 3; c.beginPath();
-      if (s === 'tri') { c.moveTo(x, y - 26); c.lineTo(x + 26, y + 20); c.lineTo(x - 26, y + 20); c.closePath(); } else if (s === 'circ') c.arc(x, y, 24, 0, 7); else c.rect(x - 22, y - 22, 44, 44); c.fill(); c.stroke();
-      if (i < 2) { c.fillStyle = '#ffe14a'; c.font = 'bold 30px sans-serif'; c.fillText('›', x + 38, y + 10); } }); }, false);
-  const g = new THREE.Group();
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.82), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); board.position.set(0, 1.7, -0.4); g.add(board);
-  const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.4, 0.14), new THREE.MeshStandardMaterial({ color: 0x5a3a1e })); post.position.set(0, 0.7, -0.45); g.add(post);
+  const g = new THREE.Group(), H = 1.7, W = H * 252 / 213;
+  const bd = sprite('kb/board', H, 252 / 213); bd.position.z = -0.4; g.add(bd);
+  syms.forEach((sm, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), new THREE.MeshBasicMaterial({ map: symTex(sm), transparent: true, depthWrite: false, toneMapped: false })); m.position.set((i - 1) * W * 0.27, H * 0.66, -0.35); g.add(m); });
   return g;
 }

@@ -328,14 +328,14 @@ function updateSecrets(dt) {
   for (const c of ents.chests) { const U = c.m.userData;
     if (!c.open) { U.glow.material.opacity = 0.35 + Math.sin(G.t * 4) * 0.15;
       if (G.state === 'play' && Math.abs(p.x - c.x) < 0.9 && p.y > c.y - 0.5 && p.y < c.y + 1.2) { c.open = true; G.chest = true; sfx.cage(); vibrate(50); dropCoins(c.x, c.y + 0.9, 8); burst(c.x, c.y + 0.8, 0xffd23a, 22); toast('🎁 Hazine sandığı! +8 altın'); } }
-    else { c.t += dt; U.lidP.rotation.x = -Math.min(1.9, c.t * 7); U.glow.material.opacity = Math.max(0, 0.9 - c.t); }
+    else { c.t += dt; if (!c.shown) { c.shown = true; U.setOpen(); } U.glow.material.opacity = Math.max(0, 0.9 - c.t); }
   }
   for (const w of ents.sw) {
     const near = G.state === 'play' && Math.abs(p.x - w.x) < 0.7 && p.y > w.y - 0.3 && p.y < w.y + 1.4, enter = near && !w.inside; w.inside = near; const U = w.m.userData;
-    if (w.kind === 'button') { if (near && p.ground && !w.on) { w.on = true; U.cap.position.y = 0.09; U.cap.material = U.cap.material.clone(); U.cap.material.color.setHex(0x3ad04a); U.cap.material.emissive.setHex(0x0a4010); vibrate(30); openId(w.id); } }
+    if (w.kind === 'button') { if (near && p.ground && !w.on) { w.on = true; U.press(); vibrate(30); openId(w.id); } }
     else if (w.kind === 'key') { if (!w.on) { w.m.rotation.y += dt * 2.2; w.m.position.y = w.y + 0.9 + Math.sin(G.t * 3) * 0.1; if (near) { w.on = true; w.m.visible = false; G.key = true; sfx.cage(); burst(w.x, w.y + 0.9, 0xffd23a, 14); toast('🗝️ Anahtar sende! Kilitli kapıya git'); } } }
     else if (w.kind === 'lever') { if (enter) { w.on = !w.on; for (const id of w.toggles) G.laserOff[id] = !G.laserOff[id]; sfx.bump(); vibrate(20); }
-      U.arm.rotation.z += ((w.on ? -0.7 : 0.7) - U.arm.rotation.z) * Math.min(1, dt * 10); U.lamp.material.color.setHex(w.on ? 0x3aff5a : 0xff3a3a); }
+      U.set(w.on); }
     else if (w.kind === 'stone') {
       if (enter && !G.opened.has(w.id) && !w.on) { const grp = ents.sw.filter((z) => z.kind === 'stone' && z.id === w.id), lit = grp.filter((z) => z.on).length;
         if (w.order === lit) { w.on = true; sfx.checkpoint(); if (lit + 1 === grp.length) openId(w.id); }
@@ -374,10 +374,11 @@ const robGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16), robMats = [0x8a96a8, 0x4
 /** Yeraltı düşmanının yuvası: zeminde çukur, kenarında toprak/kum, içinde parlayan gözler */
 function makeHole(theme) {
   const g = new THREE.Group(), pal = theme === 3 ? [0xc8964e, 0x3a2410] : theme === 6 ? [0x4a4070, 0x120c22] : [0x6a4a2a, 0x1e120a];
-  const pit = new THREE.Mesh(new THREE.CircleGeometry(0.55, 24), new THREE.MeshBasicMaterial({ color: pal[1], toneMapped: false })); pit.rotation.x = -Math.PI / 2; pit.scale.set(1.25, 0.55, 1); pit.position.set(0, 0.02, 0.15); g.add(pit);
   const mound = new THREE.Group(); g.add(mound);
-  for (let i = 0; i < 7; i++) { const a = (i / 6) * Math.PI; const r = new THREE.Mesh(new THREE.SphereGeometry(0.13 + Math.random() * 0.06, 8, 6), new THREE.MeshStandardMaterial({ color: pal[0], roughness: 1 })); r.position.set(Math.cos(a) * 0.7, Math.random() * 0.06, 0.45 + Math.sin(a) * 0.12); r.scale.y = 0.7; mound.add(r); }
-  const eyes = new THREE.Group(); for (const dx of [-0.13, 0.13]) { const e2 = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe14a, toneMapped: false })); e2.position.set(dx, 0.07, 0.3); eyes.add(e2); } g.add(eyes);
+  if (theme === 3 || theme === 6) { const sp = makeSprite(theme === 3 ? 'kb/hole_sand' : 'kb/hole_cave', 0.62, theme === 3 ? 256 / 135 : 256 / 149); sp.position.set(0, -0.1, 0.42); sp.renderOrder = 3; mound.add(sp); }
+  else { const pit = new THREE.Mesh(new THREE.CircleGeometry(0.55, 24), new THREE.MeshBasicMaterial({ color: pal[1], toneMapped: false })); pit.rotation.x = -Math.PI / 2; pit.scale.set(1.25, 0.55, 1); pit.position.set(0, 0.02, 0.15); g.add(pit);
+    for (let i = 0; i < 7; i++) { const a = (i / 6) * Math.PI; const r = new THREE.Mesh(new THREE.SphereGeometry(0.13 + Math.random() * 0.06, 8, 6), new THREE.MeshStandardMaterial({ color: pal[0], roughness: 1 })); r.position.set(Math.cos(a) * 0.7, Math.random() * 0.06, 0.45 + Math.sin(a) * 0.12); r.scale.y = 0.7; mound.add(r); } }
+  const eyes = new THREE.Group(); for (const dx of [-0.13, 0.13]) { const e2 = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe14a, toneMapped: false })); e2.position.set(dx, 0.05, 0.5); eyes.add(e2); } g.add(eyes);
   g.userData = { eyes, mound }; toActor(g); return g;
 }
 /** İki vuruşluk düşman: ilk vuruşta şekil değişmez, sersemler (yıldızlar, sallanma, soluk renk) */
@@ -435,7 +436,7 @@ function updateEnemies(dt) {
       if (!(e.curled > 0)) { e.m.children[0].position.y = -(e.h + 0.5) * (1 - up); e.m.children[0].scale.y = 1; e.hidden = up < 0.35; if (up > 0 && up < 1 && Math.random() < 0.3) dust(e.x, e.y, 1); }
       else { e.hidden = false; e.m.children[0].position.y = 0; }
       const warn = !(e.curled > 0) && c > 1.0 && c < 1.5; // çıkmadan önce uyarı: yuva titrer, toprak sıçrar
-      if (e.hole) { const H = e.hole.userData; e.hole.position.set(e.x + (warn ? Math.sin(G.t * 60) * 0.05 : 0), e.y, 0); H.eyes.visible = e.hidden && !warn && Math.floor(G.t * 1.3 + e.ph) % 3 !== 0; H.mound.scale.y = warn ? 1.4 + Math.sin(G.t * 40) * 0.25 : 1; if (warn && Math.random() < 0.35) dust(e.x + (Math.random() - 0.5) * 0.8, e.y + 0.1, 1); }
+      if (e.hole) { const H = e.hole.userData; e.hole.position.set(e.x + (warn ? Math.sin(G.t * 60) * 0.05 : 0), e.y, 0); H.eyes.visible = e.hidden && !warn && Math.floor(G.t * 1.3 + e.ph) % 3 !== 0; H.mound.scale.y = warn ? 1.08 + Math.sin(G.t * 40) * 0.08 : 1; if (warn && Math.random() < 0.35) dust(e.x + (Math.random() - 0.5) * 0.8, e.y + 0.1, 1); }
     }
     const nx = e.x + e.vx * (HIDE.has(e.look) ? 0.5 : 1) * dt, front = nx + Math.sign(e.vx) * e.w / 2;
     let moving = 0;
