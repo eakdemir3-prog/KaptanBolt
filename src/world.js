@@ -810,3 +810,37 @@ export function makeUnderKit(L, u, seed) {
   }
   g.userData.glows = glows; return g;
 }
+
+// ---------- Mağara ağzı (dışarıdan) ve tünel alanı (içeriden) ----------
+/** Mağara ağzı: tepenin yüzüne oturan kemerli giriş (Orman: çizim; diğer dünyalar: kendi tünel kemeri). side: 1 giriş (sol yüz), -1 çıkış (sağ yüz) */
+export function makeCaveMouth(x, y, side, lock) {
+  const g = new THREE.Group(), jungle = THEME.n === 1, k = KBI();
+  if (jungle) {
+    const Hf = 6.2, A = 514 / 654;
+    const a = sprite('kb/j_entr', Hf, A), b2 = sprite('kb/j_entr_lock', Hf, A);
+    for (const s of [a, b2]) { s.material = s.material.clone(); s.position.set(0, -0.08, 0); if (side < 0) s.scale.x = -1; g.add(s); }
+    b2.visible = !!lock; a.visible = !lock; g.userData = { unlock: () => { a.visible = true; b2.visible = false; } };
+  } else {
+    const Hf = 5.6, A = 278 / 320; const a = sprite(`kb/tunnel${k}`, Hf, A); a.position.set(0, -0.08, 0); if (side < 0) a.scale.x = -1; g.add(a);
+    let gate = null; if (lock) { gate = sprite(lock === 'key' ? 'kb/gate_lock' : 'kb/gate', Hf * 0.55, 0.52); gate.position.set(0, -0.05, 0.05); g.add(gate); }
+    g.userData = { unlock: () => { if (gate) gate.visible = false; } };
+  }
+  g.position.set(x, y, DEPTH / 2 + 0.06); return g;
+}
+/** Tünel alanı: ekranın her yeri aydınlık maden koridoru (duvar, kirişler, fenerler, sarmaşıklı tavan, taş zemin, iki uçta kemer) */
+export function makeZone(L, z) {
+  mats(); const g = new THREE.Group(), tint = kitTint(), y0 = z.y, top = y0 + z.h;
+  const wallT = texRep('kb/j_wall'), WH = z.h + 0.4, WW = WH * 1413 / 512;
+  g.add(worldPlane(z.x0 - 12, z.x1 + 12, y0 - 0.3, top + 0.1, wallT, WW, WH, -0.7, { color: tint }));
+  const rock = (SOIL || TL.load('props/ground.webp')).clone(); rock.wrapS = rock.wrapT = THREE.RepeatWrapping; rock.needsUpdate = true;
+  g.add(worldPlane(z.x0 - 12, z.x1 + 12, top - 0.05, top + 16, rock, 4.2, 4.2, -0.68, { color: new THREE.Color(tint).multiplyScalar(0.7) }));
+  g.add(worldPlane(z.x0 - 12, z.x1 + 12, y0 - 12, y0 - 0.25, rock, 4.2, 4.2, -0.69, { color: new THREE.Color(tint).multiplyScalar(0.6) }));
+  const ceilT = texRep('kb/j_ceil'), CH = 1.35; g.add(worldPlane(z.x0 - 12, z.x1 + 12, top - CH + 0.35, top + 0.35, ceilT, CH * 1502 / 220, CH, 1.3, { color: tint, localV: true }));
+  // taban: zemin sütunlarının ön üst kenarına taş yol
+  const flT = texRep('kb/j_floor'), FH = 0.55; let a = null;
+  for (let x = z.x0 - 2; x <= z.x1 + 2; x++) { const c = (L.cols[x] || 0) === y0; if (c && a === null) a = x; if (!c && a !== null) { g.add(worldPlane(a, x, y0 - FH + 0.12, y0 + 0.12, flT, FH * 1837 / 90, FH, DEPTH / 2 + 0.04, { color: tint, localV: true })); a = null; } }
+  const glows = []; for (let lx = z.x0 - 12; lx < z.x1 + 12; lx += WW) for (const f of [0.31, 0.69]) { const gl = glowSprite(2.8, 0xffa040); gl.position.set(lx + f * WW, y0 + WH * 0.62, -0.6); g.add(gl); glows.push(gl); }
+  const arch = (x, flip) => { const s = sprite('kb/j_exit', 5.4, 514 / 654); s.material = s.material.clone(); s.material.color.setHex(tint); if (flip) s.scale.x = -1; s.position.set(x, y0 - 0.08, -0.62); g.add(s); };
+  arch(z.x0 - 0.6, true); arch(z.x1 + 0.6, false);
+  g.userData.glows = glows; return g;
+}

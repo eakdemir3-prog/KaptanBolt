@@ -14,11 +14,12 @@ function simLevel(n) {
     ow.push({ x0, x1: x0 + r.w, y, raft: true });
   }
   L.oneway = ow;
+  const opened = new Set();
   const got = { cages: new Set(), star: false, end: false, coins: new Set(), chests: new Set(), sw: new Set() };
   const touch = (p) => {
     L.cages.forEach((c, i) => { if (Math.abs(p.x - c.x) < 1.0 && p.y > c.y - 1.2 && p.y < c.y + 3.2) got.cages.add(i); });
     if (L.star && Math.abs(p.x - L.star.x) < P.PW / 2 + 0.45 && L.star.y > p.y - 0.5 && L.star.y < p.y + P.PH + 0.5) got.star = true;
-    if (L.end && p.x > L.end.x - 0.3 && Math.abs(p.y - L.end.y) < 2) got.end = true;
+    if (L.end && p.x > L.end.x - 0.3 && p.x < L.end.x + 4 && Math.abs(p.y - L.end.y) < 2) got.end = true;
     L.coins.forEach((c, i) => { if (coinHit(p, c)) got.coins.add(i); });
     L.hearts.forEach(() => {});
     L.chests.forEach((c, i) => { if (Math.abs(p.x - c.x) < 0.9 && p.y > c.y - 0.5 && p.y < c.y + 1.2) got.chests.add(i); });
@@ -52,6 +53,7 @@ function simLevel(n) {
       else { inp.left = act.dir < 0; inp.right = act.dir > 0; }
       stepPlayer(L, p, inp, DT); t += DT;
       if (p.ground && p.surf && p.surf.ride) { const r = rideAll(p); return r; }
+      const wp = L.warpAt && L.warpAt(p, opened); if (wp) { p.x = wp.to.x; p.y = wp.to.y + 0.02; p.vx = p.vy = 0; p.ground = false; got.warps = (got.warps || 0) + 1; return p; } // mağara ağzından ışınlanma
       spring(p);
       if (thorn(p)) return null;
       touch(p);
@@ -71,7 +73,6 @@ function simLevel(n) {
     for (const at of [0.8, 1.6, 2.4]) for (const late of [-1, 1]) for (const pre of [0, 0.25]) acts.push({ jump: true, dir, v: 0, hold: 1, air: 0, late, at, pre });
   }
   // bulmacalar: ulaşılan düğme/anahtar/taşlara göre kapılar açılır, gizli köprüler belirir; sonra arama yeniden yapılır
-  const opened = new Set();
   for (let pass = 0; pass < 5; pass++) {
     const seen2 = new Set([key(start)]), q2 = [start];
     while (q2.length && seen2.size < 9000) {

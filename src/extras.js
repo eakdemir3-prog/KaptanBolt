@@ -37,27 +37,37 @@ const SECRET = {
 };
 // ---- bulmaca şablonları (her biri kendi kontrol noktasıyla; yanlış yapınca sıkışma yok) ----
 let PID = 0;
+// tünel içi koşu: kısa zıplamalar, düşman, altın; bazen kalp
+const RUN = (b, k = 0) => {
+  b.ground(6).rowR(1, 0, 4); b.gap(2);
+  b.ground(10).e('bocek', 5, null, [2, 8]).rowR(1, 0, 3).rowR(7, 0, 2);
+  b.ground(8).platR(2, 2, 3).rowR(2, 2, 3); b.gap(2);
+  b.ground(8).e('kirpi', 4, null, [2, 6]).rowR(6, 0, 2);
+  if (k % 2) { b.ground(6).heart(3); }
+};
 const PUZ = {
-  // düğme yukarıda: basamak kayalarıyla dolaşıp düğmeye bas, kapı açılsın
+  // düğme yukarıda: basamak kayalarıyla dolaşıp düğmeye bas, mağara kapısı açılsın; içeride koşu
   door: (b) => { const id = `d${++PID}`;
     b.ground(10).cp(2).sign(6, 'puzzle');
-    b.ground(20).platR(2, 2, 2).platR(5, 4, 2).platR(8, 6, 4).button(9, id, 6).rowR(8, 6, 3).door(15, id, 3).tunnel(15, 25, 3).puzzle(-10, 16, id, 'İpucu: kayalara basa basa yukarıdaki düğmeye çık!');
-    b.ground(10).rowR(2, 0, 4); },
-  // anahtar geride, yüksek kayada: önce al, sonra kilitli kapı
+    b.ground(14).platR(2, 2, 2).platR(5, 4, 2).platR(8, 6, 4).button(9, id, 6).rowR(8, 6, 3).puzzle(-10, 16, id, 'İpucu: kayalara basa basa yukarıdaki düğmeye çık!');
+    b.cave(id, (z) => RUN(z, PID)); b.ground(8).rowR(2, 0, 3); },
+  // anahtar yüksek kayada: önce al, sonra kilitli mağara kapısı
   key: (b) => { const id = 'key';
     b.ground(10).cp(2).sign(5, 'key');
-    b.ground(18).springR(2).platR(0, 5, 5).key(2, 5).rowR(0, 5, 2).door(14, id, 3).tunnel(14, 24, 3).puzzle(-10, 15, id, 'İpucu: mantara/yaya bas, anahtar yukarıdaki kayada!');
-    b.ground(10).rowR(2, 0, 4); },
-  // şalterler: A [1,2], B [2,3], C [1] — üç lazeri birden kapatmak için doğru ikili: B + C
+    b.ground(12).springR(2).platR(0, 5, 5).key(2, 5).rowR(0, 5, 2).puzzle(-10, 13, id, 'İpucu: yaya bas, anahtar yukarıdaki kayada!');
+    b.cave(id, (z) => RUN(z, PID + 1)); b.ground(8).rowR(2, 0, 3); },
+  // tünelin içinde şalterler: A [1,2], B [2,3], C [1] — üç lazeri birden kapatmak için doğru ikili: B + C
   laser: (b) => { const id = `l${++PID}`;
-    b.ground(10).cp(2).sign(5, 'levers');
-    b.ground(22).lever(2, `${id}A`, [`${id}1`, `${id}2`]).lever(5, `${id}B`, [`${id}2`, `${id}3`]).lever(8, `${id}C`, [`${id}1`]).laserS(12, `${id}1`).laserS(15, `${id}2`).laserS(18, `${id}3`).tunnel(11, 20, 3).rowR(13, 0, 2).rowR(16, 0, 2).puzzle(-10, 20, id, 'İpucu: B ve C şalterlerini dene (A geri açar)');
-    b.ground(10).rowR(2, 0, 4); },
-  // ışık taşları: tabeladaki sırayla dokun → kristal köprü belirir (yanlışta taşlar söner, baştan)
+    b.ground(8).cp(2).sign(5, 'levers');
+    b.cave(null, (z) => { z.ground(22).lever(2, `${id}A`, [`${id}1`, `${id}2`]).lever(5, `${id}B`, [`${id}2`, `${id}3`]).lever(8, `${id}C`, [`${id}1`]).laserS(12, `${id}1`, 5).laserS(15, `${id}2`, 5).laserS(18, `${id}3`, 5).rowR(13, 0, 2).rowR(16, 0, 2).puzzle(-1, 21, id, 'İpucu: B ve C şalterlerini dene (A geri açar)'); z.ground(6).rowR(1, 0, 3); });
+    b.ground(8).rowR(2, 0, 3); },
+  // tünelin içinde ışık taşları: tabeladaki sırayla dokun → köprü belirir (yanlışta taşlar söner)
   lights: (b) => { const id = `s${++PID}`;
     const ord = [['tri', 'circ', 'sq'], ['sq', 'tri', 'circ'], ['circ', 'sq', 'tri']][PID % 3];
-    b.ground(16).cp(1).sign(4, `order:${ord.join(',')}`).stone(7, id, 'circ', ord.indexOf('circ')).stone(10, id, 'sq', ord.indexOf('sq')).stone(13, id, 'tri', ord.indexOf('tri')).puzzle(-2, 24, id, `İpucu: tabeladaki sıra: ${ord.map((k) => ({ tri: '▲', circ: '●', sq: '■' })[k]).join(' ')}`);
-    const y = b.h; b.gap(8); b.hidBridge(b.at - 0.2, b.at + 8.2, y, id); b.groundW(12, y).rowR(3, 0, 4); },
+    b.ground(8).cp(2);
+    b.cave(null, (z) => { z.ground(16).sign(4, `order:${ord.join(',')}`).stone(7, id, 'circ', ord.indexOf('circ')).stone(10, id, 'sq', ord.indexOf('sq')).stone(13, id, 'tri', ord.indexOf('tri')).puzzle(-2, 24, id, `İpucu: tabeladaki sıra: ${ord.map((k) => ({ tri: '▲', circ: '●', sq: '■' })[k]).join(' ')}`);
+      const y = z.h; z.gap(8); z.hidBridge(z.at - 0.2, z.at + 8.2, y, id); z.groundW(8, y).rowR(3, 0, 3); });
+    b.ground(8).rowR(2, 0, 3); },
 };
 const PTYPES = ['door', 'key', 'laser', 'lights'];
 
@@ -68,7 +78,8 @@ export function plan(n) {
   const len = [5, 10, 15, 18].includes(i) ? 'long' : [3, 8, 13].includes(i) ? 'short' : 'normal';
   const secret = [2, 5, 7, 10, 13, 16, 18].includes(i) ? ['fake', 'spring', 'crack'][(i + w) % 3] : null;
   const puzzles = i === 6 ? [PTYPES[(w - 1) % 4]] : i === 12 ? [PTYPES[w % 4]] : i === 14 ? [PTYPES[(w + 1) % 4], PTYPES[(w + 2) % 4]] : i === 17 ? [PTYPES[(w + 3) % 4]] : [];
-  return { len, secret, puzzles };
+  const finish = [9, 16].includes(i); // bölümün son kısmı tünelde: çıkış = bitiş
+  return { len, secret, puzzles, finish };
 }
 export const hasChest = (n) => !!plan(n).secret;
 
@@ -76,7 +87,7 @@ export function addExtras(n, def, b, L) {
   if (def.boss) return;
   const pl = plan(n); const w = Math.ceil(n / 20), chase = !!def.chase;
   const rides = L.rides.length > 0, fill = pl.len === 'long' && !rides ? 4 : 1;
-  if (!pl.secret && !pl.puzzles.length && pl.len !== 'long') return;
+  if (!pl.secret && !pl.puzzles.length && pl.len !== 'long' && !pl.finish) return;
   // eski bitişi kaldır: eklenenler bitişten önce
   L.end = null; PID = n * 10;
   const lb = lib(w), names = fillers(w); let k = n * 7;
@@ -87,5 +98,6 @@ export function addExtras(n, def, b, L) {
   if (pl.secret && !chase) { SECRET[pl.secret](b); light(b); }
   if (!chase) for (const p of pl.puzzles) { PUZ[p](b); light(b); }
   if (pl.len === 'long' && !rides) { b.ground(10).heart(5); for (let j = 0; j < 2; j++) { lb[pick()](b); light(b); } }
+  if (pl.finish && !chase && !rides) { b.ground(10).cp(3).rowR(3, 0, 3); light(b); b.cave(null, (z) => { RUN(z, n); RUN(z, n + 1); }, true); return; }
   b.ground(12, 2).row(1, 2, 4).end(7); light(b);
 }

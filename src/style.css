@@ -105,3 +105,5 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d2a1a; fon
 
 .lv .st em.chest { font-style: normal; font-size: 12px; margin-left: 2px; filter: grayscale(1) opacity(.35); }
 .lv .st em.chest.on { filter: none; }
+
+#flash { position: fixed; inset: 0; background: radial-gradient(circle, #fff 0%, #ffe9b0 45%, #1a0c04 100%); opacity: 0; pointer-events: none; z-index: 6; }

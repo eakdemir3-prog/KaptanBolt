@@ -9,7 +9,7 @@ let bad = 0; const rep = [];
 const only = process.argv[2] ? [+process.argv[2]] : Array.from({ length: 140 }, (_, i) => i + 1);
 for (const n of only) {
   const L = buildLevel(n); L.crates.clear(); L.iceb.clear(); const out = [];
-  const covered = (x0, x1) => L.rides.some((R) => R.rails.some((r) => r.x0 < x1 + 1 && r.x1 > x0)) || L.hidbridges.some((h) => h.x0 < x0 + 0.5 && h.x1 > x1 + 0.5) || L.bridges.some((b) => b.x0 < x0 + 0.5 && b.x1 > x1 + 0.5) || L.rafts.some((r) => r.x < x1 + 1 && r.x + r.w + (r.axis === 'x' ? r.range : 0) > x0) || L.crumbles.some((c) => c.x < x1 + 1 && c.x + c.w > x0) || L.spores.some((z) => z.x0 < x1 + 1 && z.x1 > x0) || L.plats.some((q) => q.x < x1 + 1 && q.x + q.w > x0 && q.y + 1 <= Math.max(L.cols[x0 - 1] || 0, L.cols[x1 + 1] || 0) + 2.5);
+  const covered = (x0, x1) => (L.cols[x0 - 1] || 0) >= 12 || (L.cols[x1 + 1] || 0) >= 12 || L.rides.some((R) => R.rails.some((r) => r.x0 < x1 + 1 && r.x1 > x0)) || L.hidbridges.some((h) => h.x0 < x0 + 0.5 && h.x1 > x1 + 0.5) || L.bridges.some((b) => b.x0 < x0 + 0.5 && b.x1 > x1 + 0.5) || L.rafts.some((r) => r.x < x1 + 1 && r.x + r.w + (r.axis === 'x' ? r.range : 0) > x0) || L.crumbles.some((c) => c.x < x1 + 1 && c.x + c.w > x0) || L.spores.some((z) => z.x0 < x1 + 1 && z.x1 > x0) || L.plats.some((q) => q.x < x1 + 1 && q.x + q.w > x0 && q.y + 1 <= Math.max(L.cols[x0 - 1] || 0, L.cols[x1 + 1] || 0) + 2.5);
   // boşluklar: tam zıplamayla karşıya geçilen kalkış aralığı en az 0,5 blok
   for (const g of L.gaps) {
     if (covered(g.s, g.e)) continue; const hb = L.cols[g.s - 1], ha = L.cols[g.e + 1]; if (!hb || !ha) continue;
@@ -17,7 +17,7 @@ for (const n of only) {
     if (win < 0.5) out.push(`boşluk X${g.s}-${g.e} (${g.e - g.s + 1} blok, ${hb}→${ha}) pencere ${win.toFixed(2)}`);
   }
   // basamaklar: 2 ve üzeri yükseklik farkı koşarak çıkılmalı (pencere ≥ 0,5)
-  for (let x = 1; x < L.w; x++) { const a = L.cols[x - 1], b = L.cols[x]; if (!a || !b || b - a < 2) continue;
+  for (let x = 1; x < L.w; x++) { const a = L.cols[x - 1], b = L.cols[x]; if (!a || !b || b - a < 2 || b - a >= 10) continue; // mağara tepesi ve tünel duvarları: ışınlanılır, tırmanılmaz
     if (L.springs.some((s) => s.x > x - 8 && s.x < x) || L.spores.some((z) => z.x1 > x - 8 && z.x0 < x)) continue; // yayla/rüzgârla çıkılan basamak
     let win = 0; for (let d = 0.4; d <= 4; d += 0.05) { const r = run(L, x - d, a, 9); if (r && r.x > x && r.y >= b - 0.01) win += 0.05; }
     if (win < 0.5) out.push(`basamak X${x} ${a}→${b} pencere ${win.toFixed(2)}`); }

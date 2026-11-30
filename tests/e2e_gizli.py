@@ -25,16 +25,16 @@ with sync_playwright() as p:
     ev("KB2.load(22); 0"); pg.wait_for_timeout(600)
     r=ev("""new Promise(async res=>{"""+WAIT+""" const s=KB2.L.springs.find(z=>z.hidden), p=KB2.player; KB2.tp(s.x-0.2); await wt(2.5); KB2.input.right=true; await wt(0.4); KB2.input.right=false; await wt(0.3); res([KB2.ents.chests[0].open, +p.y.toFixed(1)]); })""")
     check("22: çalının arkasındaki yay gizli kayaya fırlatır, sandık açılır", r[0], r)
-    # düğme-kapı
+    # düğme → mağara kapısı (Mario borusu gibi tünel)
     ev("KB2.load(6); 0"); pg.wait_for_timeout(600)
-    r=ev("""new Promise(async res=>{"""+WAIT+""" const d=KB2.L.doors[0], w=KB2.L.switches.find(z=>z.kind==='button'), p=KB2.player, I=KB2.input; KB2.tp(d.x-2); await wt(0.2);
-      I.right=true; await wt(1.0); I.right=false; const blocked=p.x<d.x; p.x=w.x; p.y=w.y+0.3; p.vy=0; await wt(0.6); const open=d.open; KB2.tp(d.x-2); I.right=true; await wt(1.2); I.right=false; res([blocked, open, +p.x.toFixed(1), d.x]); })""")
-    check("6: kapalı kapı yolu keser, düğmeye basınca açılır ve geçilir", r[0] and r[1] and r[2]>r[3]+0.5, r)
-    # anahtar-kilit
+    r=ev("""new Promise(async res=>{"""+WAIT+""" const c=KB2.L.cliffs[0], w=KB2.L.switches.find(z=>z.kind==='button'), p=KB2.player, I=KB2.input; KB2.tp(c.x0-2); await wt(0.2);
+      I.right=true; await wt(1.0); I.right=false; const blocked=!KB2.G.zone; p.x=w.x; p.y=w.y+0.3; p.vy=0; await wt(0.6); const open=KB2.G.opened.has(c.lock); KB2.tp(c.x0-2); I.right=true; await wt(1.3); I.right=false; res([blocked, open, !!KB2.G.zone]); })""")
+    check("6: kapalı mağara kapısından girilmez, düğmeye basınca açılır ve tünele girilir", r[0] and r[1] and r[2], r)
+    # anahtar → kilitli mağara
     ev("KB2.load(12); 0"); pg.wait_for_timeout(600)
-    r=ev("""new Promise(async res=>{"""+WAIT+""" const d=KB2.L.doors[0], k=KB2.L.switches.find(z=>z.kind==='key'), p=KB2.player, I=KB2.input; KB2.tp(d.x-1.5); await wt(0.8); const closed=!d.open;
-      p.x=k.x; p.y=k.y+0.2; p.vy=0; await wt(0.5); const got=KB2.G.key; KB2.tp(d.x-1.5); await wt(0.6); res([closed, got, d.open]); })""")
-    check("12: anahtarsız kapı açılmaz, anahtarla açılır", r[0] and r[1] and r[2], r)
+    r=ev("""new Promise(async res=>{"""+WAIT+""" const c=KB2.L.cliffs[0], k=KB2.L.switches.find(z=>z.kind==='key'), p=KB2.player, I=KB2.input; KB2.tp(c.x0-2); I.right=true; await wt(1.0); I.right=false; const closed=!KB2.G.zone;
+      p.x=k.x; p.y=k.y+0.2; p.vy=0; await wt(0.5); const got=KB2.G.key; KB2.tp(c.x0-2); I.right=true; await wt(1.3); I.right=false; res([closed, got, !!KB2.G.zone]); })""")
+    check("12: anahtarsız mağaraya girilmez, anahtarla kilit kırılır ve girilir", r[0] and r[1] and r[2], r)
     # şalterler: B + C hepsini kapatır, A geri açar
     ev("KB2.load(14); 0"); pg.wait_for_timeout(600)
     r=ev("""new Promise(async res=>{"""+WAIT+""" const L=KB2.L, sw=L.switches.filter(z=>z.kind==='lever'), p=KB2.player; const on=()=>KB2.ents.lasers.filter(z=>z.sid).map(z=>z.on?1:0).join('');

@@ -12,7 +12,7 @@ export function buildLevel(n) {
   const def = LEVELS[n - 1];
   const L = {
     n, name: def.name, world: Math.ceil(n / 20), chase: !!def.chase, dark: !!def.dark, w: 0, cols: [], plats: [], crates: new Map(), bridges: [], rafts: [], coins: [], enemies: [], cages: [],
-    springs: [], spores: [], crumbles: [], sands: [], storms: [], ices: [], icicles: [], iceb: new Map(), belts: [], lasers: [], lights: [], thorns: [], hearts: [], owx: [], ceil: new Set(), vis: [], unders: [], tunnels: [], rides: [], secrets: [], chests: [], switches: [], doors: [], fakes: [], hidbridges: [], puzzles: [], bushes: [], star: null, signs: [], decos: [], vines: [], checkpoints: [], end: null, boss: null, start: { x: 2.5, y: 2 }, ship: false,
+    springs: [], spores: [], crumbles: [], sands: [], storms: [], ices: [], icicles: [], iceb: new Map(), belts: [], lasers: [], lights: [], thorns: [], hearts: [], owx: [], zq: [], zones: [], warps: [], cliffs: [], ceil: new Set(), vis: [], unders: [], tunnels: [], rides: [], secrets: [], chests: [], switches: [], doors: [], fakes: [], hidbridges: [], puzzles: [], bushes: [], star: null, signs: [], decos: [], vines: [], checkpoints: [], end: null, boss: null, start: { x: 2.5, y: 2 }, ship: false,
   };
   const b = {
     x: 0, at: 0, h: 2,
@@ -128,6 +128,31 @@ export function buildLevel(n) {
       L.hearts.push({ x: b.at + dx + 0.3, y: top + 1.6, secret: true });
       L.secrets.push({ x0: x - 2, x1: x + 3, kind: 'spring' }); return b;
     },
+    /** Mağara ağzı (Mario borusu gibi): yol yüksek bir tepede biter; kemerden girince flaşla ayrı bir tünel alanına geçilir.
+     *  lock: kilit kimliği (düğme/anahtar açar), fn: tünel içi içerik, finish: tünelin sonu bölüm bitişi */
+    cave(lock, fn, finish = false) {
+      b.at = b.x; const base = b.h, x0 = b.x, W = 6, zid = L.zones.length + L.zq.length;
+      for (let i = 0; i < W; i++) L.cols[b.x++] = base + 12;
+      const back = { x: x0 + W + 1.0, y: base };
+      L.cliffs.push({ x0, x1: x0 + W, y: base, lock, zid, finish });
+      L.warps.push({ kind: 'in', x: x0, y: base, lock, zid, to: null });
+      L.zq.push({ zid, fn, back, finish });
+      b.h = base; if (!finish) { b.groundW(4, base); } return b;
+    },
+    /** Tünel alanlarını bölümün sonuna, ana yoldan ayrı kur (oyuncu yalnızca kemerden ışınlanarak gelir) */
+    buildZones() {
+      L.mainW = b.x;
+      for (const q of L.zq) {
+        b.x += 24; const base = 2; b.groundW(2, base + 16); const x0 = b.x; b.h = base; b.at = b.x;
+        b.ground(3); q.fn(b); if (q.finish) b.ground(10).row(1, 2, 3).end(5); else b.ground(5);
+        const x1 = b.x; b.groundW(2, base + 16);
+        for (let x = x0; x < x1; x++) for (let y = base + 5; y < base + 22; y++) L.ceil.add(`${x},${y}`);
+        L.zones.push({ id: q.zid, x0, x1, y: base, h: 5, finish: q.finish });
+        const w = L.warps.find((z) => z.kind === 'in' && z.zid === q.zid); w.to = { x: x0 + 1.2, y: base };
+        if (!q.finish) L.warps.push({ kind: 'out', x: x1, y: base, zid: q.zid, to: q.back });
+      }
+      L.zq = [];
+    },
     /** Tünel: [dx0, dx1) üstünde yerden h yükseklikte başlayan, ekranın dışına uzanan kaya kütlesi (üstünden atlanmaz) */
     tunnel(dx0, dx1, h = 3) {
       const x0 = b.at + dx0, x1 = b.at + dx1; for (let x = x0; x < x1; x++) for (let y = b.h + h; y < b.h + h + 16; y++) L.ceil.add(`${x},${y}`);
@@ -151,6 +176,7 @@ export function buildLevel(n) {
   };
   def.build(b);
   addExtras(n, def, b, L);
+  if (L.zq.length) b.buildZones(); else L.mainW = b.x;
   L.w = b.x;
 
   const cols = L.cols;
@@ -170,6 +196,8 @@ export function buildLevel(n) {
   L.oneway = [...L.bridges.map((s) => ({ ...s })), ...L.plats.map((p) => ({ x0: p.x - 0.05, x1: p.x + p.w + 0.05, y: p.y + 1, plat: true }))];
   for (const r of L.rafts) { r.s = { x0: r.x, x1: r.x + r.w, y: r.t, dx: 0 }; r.ph = 0; L.oneway.push(r.s); }
   L.oneway.push(...L.owx);
+  /** Işınlanma noktası: oyuncu kemere doğru yürüyüp duvara dayanınca (kilitliyse açık olmalı) */
+  L.warpAt = (p, opened) => { for (const w of L.warps) { if (w.lock && !(opened && opened.has(w.lock))) continue; if (p.x > w.x - 0.75 && p.x < w.x + 0.05 && Math.abs(p.y - w.y) < 0.3 && p.ground) return w; } return null; };
   for (const R of L.rides) { R.s = { x0: R.cx0 - R.w / 2, x1: R.cx0 + R.w / 2, y: R.cy0, ride: R }; R.cx = R.cx0; R.cy = R.cy0; L.oneway.push(R.s); }
   for (const c of L.crumbles) { c.s = { x0: c.x - 0.05, x1: c.x + c.w + 0.05, y: c.y, crumble: true }; L.oneway.push(c.s); }
   L.groundAt = (x) => cols[Math.floor(x)] || 0;

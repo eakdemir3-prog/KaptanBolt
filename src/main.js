@@ -7,7 +7,7 @@ import { makeRobot, SKINS } from './game/robot.js';
 import { buildLevel, updateRafts } from './level.js';
 import { LEVELS } from './levels.js';
 import { rideBoard, rideStep, rideReset, P, stepPlayer, moveX, newPlayer, coinHit, applyFields } from './physics.js';
-import { THEME, THEMES, applyTheme, makeSpore, makeCrumble, makeQuicksand, makeStorm, makeIce, makeIcicle, makeBelt, makeLaser, buildWorld, backdrop, seed, makeCoin, makeSpring, makePost, setPost, makeBeam, makePortal, makeCage2D, makeSprite, ASPECT, makeBridge, makeRaft, makeRail, makeThorns, makeTunnel, makeUnder, makeUnderKit, makeCorridor, REVEAL, DEPTH, makeCrackBlock, makeChest, makeButton, makeDoor, makeLever, makeKey, makeStone, makeOrderSign, textTex } from './world.js';
+import { THEME, THEMES, applyTheme, makeSpore, makeCrumble, makeQuicksand, makeStorm, makeIce, makeIcicle, makeBelt, makeLaser, buildWorld, backdrop, seed, makeCoin, makeSpring, makePost, setPost, makeBeam, makePortal, makeCage2D, makeSprite, ASPECT, makeBridge, makeRaft, makeRail, makeThorns, makeTunnel, makeUnder, makeUnderKit, makeCorridor, makeCaveMouth, makeZone, REVEAL, DEPTH, makeCrackBlock, makeChest, makeButton, makeDoor, makeLever, makeKey, makeStone, makeOrderSign, textTex } from './world.js';
 import { hasChest } from './extras.js';
 import { sfx, unlockAudio } from './audio.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
@@ -199,7 +199,9 @@ function loadLevel(n) {
   G.ride = null; ents.rides = []; G.key = false; G.chest = false; G.opened = new Set(); G.laserOff = {}; G.pz = {};
   ents.unders = L.unders.map((u) => { const k = add(makeUnderKit(L, u, G.n * 977 + u.x0)); return { ...u, a: 0, glows: k.userData.glows }; }); REVEAL.p.set(0, 0, 0, 0);
   for (const u of L.unders) if (!L.iceb.has(`${u.enter},${u.yTop - 2}`)) { const c = add(makeSprite(`kb/crack${THEME.n >= 7 ? 7 : THEME.n}`, 0.55, 1)); c.material = c.material.clone(); c.material.transparent = true; c.material.opacity = 0.35; c.position.set(u.enter + 0.45, u.yTop - 1.9, DEPTH / 2 + 0.03); } // ince ipucu: küçük soluk çatlak
-  ents.corr = [];
+  ents.corr = []; if (G.zone) setZoneLook(null); G.zone = null; G.warp = null; $('flash').style.opacity = '0';
+  ents.mouths = L.cliffs.map((c) => { const m = add(makeCaveMouth(c.x0 - 0.15, c.y, 1, c.lock)); const out = c.finish ? null : add(makeCaveMouth(c.x1 + 0.15, c.y, -1, null)); return { c, m, out }; });
+  ents.zones = L.zones.map((z) => { const k = add(makeZone(L, z)); return { z, k, glows: k.userData.glows }; });
   for (const t of L.tunnels) {
     if (THEME.n !== 1) { add(makeTunnel(t.x0, t.x1, t.y0, t.h)); continue; } // diğer dünyaların koridor çizimleri gelene kadar
     const lockD = L.doors.find((d) => d.x === t.x0 && d.id === 'key'), K = makeCorridor(t, !!lockD); add(K.ext); add(K.int); add(K.fr);
@@ -325,9 +327,31 @@ function updatePlayer(dt) {
 }
 let POSTURE_OFF = /noposture/.test(location.hash);
 let qMark = null, KEYLESS = null;
+/** Mağara ağzı / tünel çıkışı: flaşla başka alana geçiş (Mario borusu gibi) */
+function setZoneLook(z) {
+  const was = G.zone; G.zone = z; const outside = !z;
+  if (BD) for (const k of ['sky', 'far', 'mid', 'ceil']) if (BD[k]) (BD[k].group || BD[k]).visible = outside;
+  if (z && !was) { G.bgSave = { bg: scene.background && scene.background.clone ? scene.background.clone() : scene.background, fog: scene.fog ? scene.fog.color.clone() : null }; scene.background = new THREE.Color(0x2a160a); if (scene.fog) scene.fog.color.set(0x2a160a); }
+  if (!z && was && G.bgSave) { scene.background = G.bgSave.bg; if (scene.fog && G.bgSave.fog) scene.fog.color.copy(G.bgSave.fog); }
+  const dk = $('dark'); if (dk) dk.style.visibility = z ? 'hidden' : '';
+}
+function updateWarp(dt) {
+  const p = player, fl = $('flash');
+  if (!G.warp) {
+    if (G.state !== 'play') return false;
+    const w = L.warpAt(p, G.opened); if (!w) { const c = L.cliffs.find((q) => q.lock && !G.opened.has(q.lock) && p.x > q.x0 - 0.9 && p.x < q.x0 && p.ground); if (c && !G.lockTip2) { G.lockTip2 = true; toast(c.lock === 'key' ? '🔒 Kilitli! Anahtarı bul' : '🔒 Kapalı! Düğmeyi bul'); } return false; }
+    G.warp = { w, t: 0, done: false }; sfx.spring(); vibrate(30); return true;
+  }
+  const W = G.warp; W.t += dt; fl.style.opacity = String(W.t < 0.22 ? W.t / 0.22 : Math.max(0, 1 - (W.t - 0.32) / 0.3));
+  if (W.t >= 0.22 && !W.done) { W.done = true; const w = W.w; p.x = w.to.x; p.y = w.to.y + 0.02; p.vx = p.vy = 0; p.face = 1; camSnap = true;
+    const z = w.kind === 'in' ? L.zones.find((q) => q.id === w.zid) : null; setZoneLook(z); G.cp = { x: p.x, y: p.y }; if (z && !G.zoneTip) { G.zoneTip = true; toast('🏮 Tünele girdin!'); } }
+  if (W.t > 0.62) { fl.style.opacity = '0'; G.warp = null; }
+  return true;
+}
 // ---------- Gizli geçitler ve bulmacalar ----------
 function openId(id) {
   if (G.opened.has(id)) return; G.opened.add(id);
+  for (const q of ents.mouths || []) if (q.c.lock === id) { q.m.userData.unlock(); for (let k = 0; k < 14; k++) spark(q.c.x0 - 0.2, q.c.y + 1.6, 0.9); burst(q.c.x0 - 0.2, q.c.y + 1.6, 0xffd23a, 16); sfx.spring(); shake = Math.max(shake, 0.25); toast(id === 'key' ? '🔓 Kilit açıldı! Mağaraya gir' : '🚪 Mağara kapısı açıldı!'); }
   for (const q of ents.doors) if (q.d.id === id) { q.d.open = true; sfx.spring(); shake = Math.max(shake, 0.25); toast(id === 'key' ? '🔓 Kilit açıldı!' : '🚪 Kapı açıldı!'); }
   for (const h of ents.hidb) if (h.hb.id === id) { h.m.visible = true; L.oneway.push({ x0: h.hb.x0, x1: h.hb.x1, y: h.hb.y }); for (let x = h.hb.x0; x < h.hb.x1; x += 0.7) spark(x, h.hb.y, 0.6); sfx.checkpoint(); toast('✨ Köprü belirdi!'); }
 }
@@ -366,6 +390,8 @@ function updateSecrets(dt) {
       w.bad = Math.max(0, (w.bad || 0) - dt); U.glow.material.color.setHex(w.bad > 0 ? 0xff3a3a : 0x7affea); U.glow.material.opacity = w.bad > 0 ? 0.8 : w.on ? 0.9 + Math.sin(G.t * 6) * 0.1 : 0;
     }
   }
+  for (const q of ents.mouths || []) if (q.c.lock === 'key' && G.key && !G.opened.has('key') && Math.abs(p.x - q.c.x0) < 2.5) openId('key');
+  for (const zq of ents.zones || []) for (const gl of zq.glows) gl.material.opacity = 0.42 + Math.sin(G.t * 9 + gl.userData.flick) * 0.06 + Math.sin(G.t * 23 + gl.userData.flick) * 0.04;
   for (const q of ents.doors) {
     if (q.d.id === 'key' && !q.d.open && G.key && Math.abs(p.x - q.d.x) < 2.4) openId('key');
     if (q.d.open) { if (!q.t && q.d.id === 'key') { q.m.userData.sp.material.map = KEYLESS || q.m.userData.sp.material.map; for (let k = 0; k < 12; k++) spark(q.d.x + 0.5, q.d.y0 + q.d.h / 2, 0.8); burst(q.d.x + 0.5, q.d.y0 + q.d.h / 2, 0xffd23a, 14); } q.t += dt; q.m.userData.gate.position.y = Math.min(q.d.h + 0.2, Math.max(0, q.t - 0.25) * 2.6); if (q.t < 1.3 && Math.random() < 0.3) dust(q.d.x + 0.5, q.d.y0 + 0.2, 1); }
@@ -940,7 +966,7 @@ function updateItems(dt) {
     }
   }
   for (const s of ents.posts) {
-    if (!s.on && p.x > s.x - 0.4 && Math.abs(p.y - s.y) < 3) { s.on = true; setPost(s.m, true); G.cp = { x: s.x, y: s.y }; sfx.checkpoint(); burst(s.x, s.y + 1.4, 0x8af4ff, 14); toast('⚡ Kontrol noktası'); }
+    if (!s.on && p.x > s.x - 0.4 && p.x < s.x + 4 && Math.abs(p.y - s.y) < 3) { s.on = true; setPost(s.m, true); G.cp = { x: s.x, y: s.y }; sfx.checkpoint(); burst(s.x, s.y + 1.4, 0x8af4ff, 14); toast('⚡ Kontrol noktası'); }
     if (s.on) s.m.userData.glow.scale.setScalar(1.5 + Math.sin(G.t * 5) * 0.15);
   }
   for (const s of ents.signs) if (!s.shown && Math.abs(p.x - s.x) < 2.2) { s.shown = true; toast(SIGN_TIP[s.text] || ''); }
@@ -949,7 +975,7 @@ function updateItems(dt) {
   const e = ents.end;
   if (e) {
     const U = e.m.userData; U.swirl.rotation.z -= dt * (G.state === 'win' ? 2 + G.end * 9 : 1.6); U.glow.material.opacity = 0.3 + Math.sin(G.t * 3) * 0.08;
-    if (G.state === 'play' && p.x > e.x - 0.4 && Math.abs(p.y - e.y) < 3) win();
+    if (G.state === 'play' && p.x > e.x - 0.4 && p.x < e.x + 4 && Math.abs(p.y - e.y) < 3) win();
     if (G.state === 'win') teleportFx(e, dt);
   }
 }
@@ -1014,12 +1040,13 @@ function updateCamera(dt) {
   const md = Math.abs(p.vx) > 1 ? Math.sign(p.vx) : 0;
   if (md && md !== cam.dir) { cam.dirT += dt; if (cam.dirT > 0.4) { cam.dir = md; cam.dirT = 0; } } else cam.dirT = 0;
   cam.look += (cam.dir * 1.6 - cam.look) * Math.min(1, dt * 1.3);
-  let tx = Math.max(7, Math.min(L.w - 7, p.x + cam.look));
+  const CX0 = G.zone ? G.zone.x0 + 6 : 7, CX1 = G.zone ? Math.max(G.zone.x0 + 6, G.zone.x1 - 6) : (L.mainW || L.w) - 7;
+  let tx = Math.max(CX0, Math.min(CX1, p.x + cam.look));
   const b = ents.boss; if (b && b.wallsUp) tx = (b.x0 + b.x1) / 2; // boss savaşında arena sabit
   // dikey: yerdeyken basılan yüksekliğe oturur; havada yalnızca çok yükselince/düşünce takip eder
   if (p.ground || p.y < camBase - 1.2 || p.y > camBase + 1.6) camBase += (p.y - (p.ground ? 0 : 1.2) - camBase) * Math.min(1, dt * (p.ground ? 3 : 2.2));
   const ty = camBase + 1.6;
-  if (camSnap) { camBase = p.y; cam.look = cam.dir * 1.6; tx = Math.max(7, Math.min(L.w - 7, p.x + cam.look)); cam.x = tx; cam.y = camBase + 1.6; camSnap = false; }
+  if (camSnap) { camBase = p.y; cam.look = cam.dir * 1.6; tx = Math.max(CX0, Math.min(CX1, p.x + cam.look)); cam.x = tx; cam.y = camBase + 1.6; camSnap = false; }
   cam.x += (tx - cam.x) * Math.min(1, dt * 3.2); cam.y += (ty - cam.y) * Math.min(1, dt * 2.6);
   shake = Math.max(0, shake - dt); const sx = shake ? (Math.random() - 0.5) * shake * 0.5 : 0, sy = shake ? (Math.random() - 0.5) * shake * 0.5 : 0;
   const dist = b && b.wallsUp ? 13.5 : 11.2;
@@ -1158,7 +1185,7 @@ function frame() {
   if (L && (G.state === 'play' || G.state === 'win' || G.state === 'lose')) {
     updateRafts(L, G.t, dt);
     if (AUTO) autopilot();
-    if (G.state === 'play') updatePlayer(dt);
+    if (G.state === 'play' && !updateWarp(dt)) updatePlayer(dt);
     else if (G.state === 'win') G.end += dt;
     if (DEV.on) { const sh = DEV.show; DEV.on = sh; updateDev(); DEV.on = true; if (!sh && DEV.g) { scene.remove(DEV.g); DEV.g = null; } }
     updateGun(dt); updateEnemies(dt); updateSballs(dt); updateBoss(dt); bossBar(ents.boss, dt); updateShip(dt); updateItems(dt); updateSecrets(dt); updateParts(dt); updateCamera(dt);
