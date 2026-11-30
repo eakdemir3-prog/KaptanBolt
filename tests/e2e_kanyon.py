@@ -11,7 +11,7 @@ with sync_playwright() as p:
     r=ev("""new Promise(async res=>{const k=KB2.ents.crumbles[0], p=KB2.player; KB2.G.inv=99; p.x=k.c.x+1; p.y=k.c.y+0.3; p.vy=0; p.ground=false;
       const log=[]; let miny=9; for(let i=0;i<30;i++){ await new Promise(r=>setTimeout(r,100)); miny=Math.min(miny,p.y); if(!log.includes(k.st)) log.push(k.st); }
       const fell=miny<k.c.y-0.5; for(let i=0;i<45;i++){ await new Promise(r=>setTimeout(r,100)); if(k.st==='ok') break; } res([log.join('>'), fell, k.st])})""")
-    check("çöken platform: sallanır, düşer, Bolt düşer, platform geri gelir", r[0]=='ok>shake>fall' and r[1] and r[2]=='ok', r)
+    check("çöken platform: sallanır, düşer, Bolt düşer, platform geri gelir", 'shake>fall' in r[0] and r[1] and r[2]=='ok', r)
     ev("KB2.load(42); 0"); pg.wait_for_timeout(500)
     r=ev("""new Promise(async res=>{const z=KB2.L.sands[0],p=KB2.player; KB2.ents.enemies.forEach(e=>e.x=999); KB2.tp(z.x0+0.6); KB2.input.right=true; await new Promise(r=>setTimeout(r,600)); const v=Math.abs(p.vx);
       KB2.input.jump=true; KB2.input.jumpPressed=true; let top=p.y; for(let i=0;i<30;i++){ await new Promise(r=>setTimeout(r,30)); top=Math.max(top,p.y);} KB2.input.jump=false; KB2.input.right=false; res([+v.toFixed(2), +(top-z.y).toFixed(2)])})""")

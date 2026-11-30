@@ -7,7 +7,7 @@ import { makeRobot, SKINS } from './game/robot.js';
 import { buildLevel, updateRafts } from './level.js';
 import { LEVELS } from './levels.js';
 import { rideBoard, rideStep, rideReset, P, stepPlayer, moveX, newPlayer, coinHit, applyFields } from './physics.js';
-import { THEME, THEMES, applyTheme, makeSpore, makeCrumble, makeQuicksand, makeStorm, makeIce, makeIcicle, makeBelt, makeLaser, buildWorld, backdrop, seed, makeCoin, makeSpring, makePost, setPost, makeBeam, makePortal, makeCage2D, makeSprite, ASPECT, makeBridge, makeRaft, makeRail, makeThorns, makeTunnel, makeUnder, REVEAL, DEPTH, makeCrackBlock, makeChest, makeButton, makeDoor, makeLever, makeKey, makeStone, makeOrderSign, textTex } from './world.js';
+import { THEME, THEMES, applyTheme, makeSpore, makeCrumble, makeQuicksand, makeStorm, makeIce, makeIcicle, makeBelt, makeLaser, buildWorld, backdrop, seed, makeCoin, makeSpring, makePost, setPost, makeBeam, makePortal, makeCage2D, makeSprite, ASPECT, makeBridge, makeRaft, makeRail, makeThorns, makeTunnel, makeUnder, makeUnderKit, makeCorridor, REVEAL, DEPTH, makeCrackBlock, makeChest, makeButton, makeDoor, makeLever, makeKey, makeStone, makeOrderSign, textTex } from './world.js';
 import { hasChest } from './extras.js';
 import { sfx, unlockAudio } from './audio.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
@@ -197,9 +197,15 @@ function loadLevel(n) {
   for (const c of L.crumbles) { const m = add(makeCrumble(c.w)); m.position.set(c.x, c.y, 0); ents.crumbles.push({ c, m, t: 0, st: 'ok' }); }
   for (const z of L.belts) { const m = add(makeBelt(z.x1 - z.x0, z.dir)); m.position.set(z.x0, z.y, 0); }
   G.ride = null; ents.rides = []; G.key = false; G.chest = false; G.opened = new Set(); G.laserOff = {}; G.pz = {};
-  ents.unders = L.unders.map((u) => { add(makeUnder(L, u)); return { ...u, a: 0 }; }); REVEAL.p.set(0, 0, 0, 0);
+  ents.unders = L.unders.map((u) => { const k = add(makeUnderKit(L, u, G.n * 977 + u.x0)); return { ...u, a: 0, glows: k.userData.glows }; }); REVEAL.p.set(0, 0, 0, 0);
   for (const u of L.unders) if (!L.iceb.has(`${u.enter},${u.yTop - 2}`)) { const c = add(makeSprite(`kb/crack${THEME.n >= 7 ? 7 : THEME.n}`, 0.55, 1)); c.material = c.material.clone(); c.material.transparent = true; c.material.opacity = 0.35; c.position.set(u.enter + 0.45, u.yTop - 1.9, DEPTH / 2 + 0.03); } // ince ipucu: küçük soluk çatlak
-  for (const t of L.tunnels) add(makeTunnel(t.x0, t.x1, t.y0, t.h));
+  ents.corr = [];
+  for (const t of L.tunnels) {
+    if (THEME.n !== 1) { add(makeTunnel(t.x0, t.x1, t.y0, t.h)); continue; } // diğer dünyaların koridor çizimleri gelene kadar
+    const lockD = L.doors.find((d) => d.x === t.x0 && d.id === 'key'), K = makeCorridor(t, !!lockD); add(K.ext); add(K.int); add(K.fr);
+    const mats = (g) => { const r = []; g.traverse((o) => { if (o.material) { r.push(o.material); o.material.userData.base = o.material.opacity; } }); return r; };
+    ents.corr.push({ t, K, lockD, a: 0, extM: mats(K.ext), frM: mats(K.fr), glows: K.int.children.filter((o) => o.userData.flick !== undefined) });
+  }
   ents.chests = L.chests.map((c) => { const m = add(makeChest()); m.position.set(c.x, c.y, 0.1); return { ...c, m, open: false, t: 0 }; });
   ents.sw = L.switches.map((w) => { const m = w.kind === 'button' ? makeButton() : w.kind === 'lever' ? makeLever(w.id.slice(-1)) : w.kind === 'key' ? makeKey() : makeStone(w.sym); add(m); m.position.set(w.x, w.y + (w.kind === 'key' ? 0.9 : 0), w.kind === 'stone' ? -0.3 : 0.1); toActor(m); return { ...w, m, on: false, inside: false }; });
   ents.doors = L.doors.map((d) => { const m = add(makeDoor(d.h, d.pillar, d.id === 'key', d.y0 + d.h)); m.position.set(d.x, d.y0, 0); toActor(m); return { d, m, t: 0 }; });
@@ -331,7 +337,16 @@ function updateSecrets(dt) {
   for (const u of ents.unders) { const vis = L.vis[Math.floor(p.x)] ?? L.cols[Math.floor(p.x)]; if (p.x > u.x0 - 0.3 && p.x < u.x1 + 0.3 && p.y < vis - 0.25 && p.y > u.yBot - 1) inU = u; }
   for (const u of ents.unders) { u.a += ((u === inU ? 1 : 0) - u.a) * Math.min(1, dt * 5); if (u === inU && !u.found) { u.found = true; sfx.checkpoint(); toast('🤫 Gizli geçit buldun!'); } }
   const ua = ents.unders.reduce((m, u) => (u.a > m.a ? u : m), { a: 0 });
-  if (ua.a > 0.01) { REVEAL.p.set(p.x, p.y + 0.7, 2.7, ua.a); REVEAL.r.set(ua.x0 - 0.5, ua.x1 + 0.5, ua.yBot - 4, ua.yTop - 0.05); } else REVEAL.p.w = 0;
+  if (ua.a > 0.01) { REVEAL.p.set(p.x, p.y + 0.7, 60, ua.a); REVEAL.r.set(ua.x0 - 0.02, ua.x1 + 0.02, ua.yBot - 4, ua.yTop - 0.05); } else REVEAL.p.w = 0; // girince tünelin tamamı görünür
+  for (const u of ents.unders) for (const gl of u.glows || []) gl.material.opacity = 0.42 + Math.sin(G.t * 9 + gl.userData.flick) * 0.06 + Math.sin(G.t * 23 + gl.userData.flick) * 0.04;
+  for (const c of ents.corr || []) { // koridor: içerdeyken dış cephe ve tepe saydamlaşır, içi (aydınlık maden) görünür
+    const t = c.t, inside = p.x > t.x0 + 0.7 && p.x < t.x1 - 0.2 && p.y < t.y0 + t.h + 0.2;
+    c.a += ((inside ? 1 : 0) - c.a) * Math.min(1, dt * 6);
+    for (const m of c.extM) { m.opacity = m.userData.base * (1 - c.a); m.depthWrite = c.a < 0.05; }
+    for (const m of c.frM) m.opacity = m.userData.base * c.a;
+    for (const gl of c.glows) gl.material.opacity = (0.42 + Math.sin(G.t * 9 + gl.userData.flick) * 0.06) * Math.max(0.35, c.a);
+    if (c.lockD) { const q = ents.doors.find((z) => z.d === c.lockD); if (q) { q.m.visible = false; if (c.lockD.open && !c.unl) { c.unl = true; c.K.setLocked(false); } } }
+  }
   for (const bu of ents.bushes || []) { const k = (G.t + bu.x) % 5 < 0.5; bu.m.rotation.z = k ? Math.sin(G.t * 30) * 0.03 : 0; if (k && Math.random() < 0.04) dust(bu.x + (Math.random() - 0.5), bu.y + 0.9, 1); } // çalı arada kıpırdar
   for (const c of ents.chests) { const U = c.m.userData;
     if (!c.open) { U.glow.material.opacity = 0.35 + Math.sin(G.t * 4) * 0.15;

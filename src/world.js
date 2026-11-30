@@ -733,3 +733,80 @@ export function makeOrderSign(syms) {
   syms.forEach((sm, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), new THREE.MeshBasicMaterial({ map: symTex(sm), transparent: true, depthWrite: false, toneMapped: false })); m.position.set((i - 1) * W * 0.27, H * 0.66, -0.35); g.add(m); });
   return g;
 }
+
+// ---------- Koridor ve yeraltı tüneli kiti (dünyaya göre; şimdilik Orman çizimli, diğerleri renk tonlu) ----------
+const KIT_TINT = { 1: 0xffffff, 2: 0xc8a8ff, 3: 0xffd8a0, 4: 0xa8d0ff, 5: 0xff9a7a, 6: 0xa898ff, 7: 0xd8c8b0, 8: 0xd8c8b0 };
+const kitTint = () => KIT_TINT[THEME.n] || 0xffffff;
+function texRep(name) { const t = TL.load(`props/${name}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; }
+/** Dünya koordinatına göre UV'li düz yüzey (tekrar eden doku dikişsiz akar) */
+function worldPlane(x0, x1, y0, y1, tex, tw, th, z, opts = {}) {
+  const g = new THREE.PlaneGeometry(x1 - x0, y1 - y0), uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (x0 + uv.getX(i) * (x1 - x0)) / tw, opts.localV ? uv.getY(i) : (y0 + uv.getY(i) * (y1 - y0)) / th);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: opts.alphaTest ?? 0.02, depthWrite: opts.depthWrite ?? true, toneMapped: false, color: opts.color ?? 0xffffff }));
+  m.position.set((x0 + x1) / 2, (y0 + y1) / 2, z); return m;
+}
+let _glowT = null;
+function glowSprite(size, color) { if (!_glowT) _glowT = glowTex(); const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: _glowT, color, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); m.userData.flick = Math.random() * 6; return m; }
+/** Koridor (bulmaca tüneli): dış görünüm (yolun sonunda tepe + kemerli giriş) ve iç görünüm (aydınlık maden koridoru, iki uçta gün ışıklı kemer) */
+export function makeCorridor(t, lock) {
+  const tint = kitTint(), jungle = THEME.n === 1, ext = new THREE.Group(), int = new THREE.Group(), fr = new THREE.Group();
+  const { x0, x1, y0, h } = t, Hf = (h + 0.3) / 0.54, Wf = Hf * 514 / 654;
+  const facade = (name) => { const s = sprite(name, Hf, 514 / 654); s.material = s.material.clone(); s.material.color.setHex(tint); s.material.transparent = true; return s; };
+  // dış: giriş cephesi (kemer x0'da), üstte ve sağda tepe kütlesi
+  const ent = facade('kb/j_entr'), entL = facade('kb/j_entr_lock'); for (const s of [ent, entL]) { s.position.set(x0 + 0.5, y0 - 0.1, 1.3); ext.add(s); } entL.visible = !!lock; ent.visible = !lock;
+  // tepe kütlesi: zeminle aynı dikişsiz toprak dokusu; çıkışta da (ters çevrilmiş) kemer; kenarlarda sarmaşık
+  mats(); const soilT = (SOIL || TL.load('props/ground.webp')).clone(); soilT.wrapS = soilT.wrapT = THREE.RepeatWrapping; soilT.needsUpdate = true;
+  const hx0 = x0 + 0.5 - Wf / 2 + 0.15, hx1 = x1 - 0.5 + Wf / 2 - 0.15;
+  ext.add(worldPlane(hx0, hx1, y0 - 0.1, y0 + 26, soilT, 4.2, 4.2, 1.27, { color: new THREE.Color(tint).multiplyScalar(0.92) }));
+  const exF = facade('kb/j_entr'); exF.scale.x = -1; exF.position.set(x1 - 0.5, y0 - 0.1, 1.3); ext.add(exF);
+  for (const [vx, vh] of [[hx0 + 0.1, Hf * 0.85], [hx1 - 0.1, Hf * 0.85], [x0 + 0.5 + Wf / 2 + 0.4, 3.2], [x1 - 0.5 - Wf / 2 - 0.4, 3.0]]) { const v = sprite('kb/j_vine', vh, 89 / 300); v.material = v.material.clone(); v.material.color.setHex(tint); v.position.set(vx, y0 + Hf - vh - 0.2, 1.32); ext.add(v); }
+  for (let xx = hx0 + 0.6; xx < hx1; xx += 2.6) { const f = sprite(xx % 2 < 1 ? 'kb/j_flowers' : 'kb/j_fern', 0.55, 1.3); f.material = f.material.clone(); f.material.color.setHex(tint); f.position.set(xx, y0 + Hf - 0.35, 1.33); ext.add(f); }
+  // iç: duvar, tavan, taban, iki uçta gün ışıklı kemer, fener ışıkları
+  const wallT = texRep('kb/j_wall'), WH = h + 0.9, WW = WH * 1413 / 512;
+  int.add(worldPlane(x0 - 1.5, x1 + 1.5, y0 - 0.2, y0 + WH, wallT, WW, WH, -0.6, { color: tint }));
+  const upper = worldPlane(x0 - 1.5, x1 + 1.5, y0 + WH - 0.3, y0 + 26, wallT, WW, WH, -0.62, { color: new THREE.Color(tint).multiplyScalar(0.55) }); int.add(upper);
+  const ceilT = texRep('kb/j_ceil'), CH = 1.25; int.add(worldPlane(x0 - 1.5, x1 + 1.5, y0 + h - 0.35, y0 + h - 0.35 + CH, ceilT, CH * 1502 / 220, CH, -0.4, { color: tint, localV: true }));
+  for (let lx = x0 - 1.5; lx < x1 + 1.5; lx += WW) for (const f of [0.31, 0.69]) { const gl = glowSprite(2.4, 0xffa040); gl.position.set(lx + f * WW, y0 + WH * 0.62, -0.5); int.add(gl); }
+  const ex1 = facade('kb/j_exit'); ex1.scale.setScalar(0.8); ex1.position.set(x1 - 0.2, y0 - 0.1, -0.55); int.add(ex1);
+  if (x1 - x0 > 7) { const ex0 = facade('kb/j_exit'); ex0.scale.set(-0.8, 0.8, 0.8); ex0.position.set(x0 + 0.2, y0 - 0.1, -0.55); int.add(ex0); }
+  // ön: taş döşeme (zeminin ön kenarı)
+  const flT = texRep('kb/j_floor'), FH = 0.55; fr.add(worldPlane(x0 - 0.5, x1 + 0.5, y0 - FH + 0.12, y0 + 0.12, flT, FH * 1837 / 90, FH, 1.24, { color: tint, localV: true }));
+  for (const gq of [ext, int, fr]) gq.traverse((o) => { if (o.material) o.material.transparent = true; });
+  return { ext, int, fr, ent, entL, setLocked: (v) => { entL.visible = v; ent.visible = !v; } };
+}
+/** Yeraltı tüneli içi: aydınlık duvar, toprak taban/tavan blokları, tavan sarmaşıkları, taban yolu ve rastgele süsler (her bölümde farklı) */
+export function makeUnderKit(L, u, seed) {
+  mats(); const g = new THREE.Group(), z = DEPTH / 2 - 0.25, tint = kitTint();
+  let s = seed >>> 0; const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const wallT = texRep('kb/j_wall'), WH = 3.4, WW = WH * 1413 / 512;
+  const soil = (SOIL || TL.load('props/ground.webp')).clone(); soil.wrapS = soil.wrapT = THREE.RepeatWrapping; soil.needsUpdate = true;
+  const rockM = new THREE.MeshBasicMaterial({ map: soil, color: 0xc8b8b0, toneMapped: false });
+  const cell = new THREE.PlaneGeometry(1.02, 1.02);
+  const solid = (x, y) => L.solid(x, y), air = (x, y) => !solid(x, y);
+  for (let x = u.x0; x < u.x1; x++) {
+    const top = L.vis[x] ?? L.cols[x];
+    g.add(worldPlane(x, x + 1.01, u.yBot - 3, top - 0.02, wallT, WW, WH, z - 0.35, { color: tint }));
+    for (let y = u.yBot - 3; y < top; y++) if (solid(x, y)) { const m = new THREE.Mesh(cell, rockM); m.position.set(x + 0.5, y + 0.5, z); g.add(m); }
+  }
+  const ceilT = texRep('kb/j_ceil'), flT = texRep('kb/j_floor');
+  for (let y = u.yBot - 2; y < u.yTop + 1; y++) { // yatay koşular: tavan altı (sarmaşık) ve taban üstü (taş yol)
+    let a = null; for (let x = u.x0; x <= u.x1; x++) { const c = x < u.x1 && solid(x, y) && air(x, y - 1) && y - 1 >= u.yBot - 1; if (c && a === null) a = x; if (!c && a !== null) { g.add(worldPlane(a, x, y - 0.95, y + 0.1, ceilT, 0.95 * 1502 / 220, 1.05, z + 0.08, { color: tint, depthWrite: false, localV: true })); a = null; } }
+    a = null; for (let x = u.x0; x <= u.x1; x++) { const c = x < u.x1 && solid(x, y - 1) && air(x, y); if (c && a === null) a = x; if (!c && a !== null) { g.add(worldPlane(a, x, y - 0.42, y + 0.06, flT, 0.48 * 1837 / 90, 0.48, z + 0.1, { color: tint, depthWrite: false, localV: true })); a = null; } }
+  }
+  // süsler: tavandan fener/kök/sarmaşık, duvarda girinti/kiriş, tabanda eğrelti/çiçek/taş
+  const glows = [];
+  const put = (name, hgt, asp, x, y, zz, anchorTop = false) => { const sp = sprite(name, hgt, asp); sp.material = sp.material.clone(); sp.material.color.setHex(tint); sp.position.set(x, anchorTop ? y - hgt : y, zz); g.add(sp); return sp; };
+  for (let x = u.x0 + 1; x < u.x1 - 1; x += 2.2 + rnd() * 2.2) {
+    const fx = Math.floor(x); let cy = null, fy = null;
+    for (let y = u.yBot - 2; y < u.yTop + 1; y++) { if (air(fx, y) && solid(fx, y + 1) && cy === null && y + 1 <= u.yTop) cy = y + 1; if (air(fx, y) && solid(fx, y - 1) && fy === null) fy = y; }
+    if (cy === null || fy === null || cy - fy < 2) continue;
+    const r = rnd();
+    if (r < 0.34) { put('kb/j_lamp_hang', 1.1, 120 / 300, x, cy + 0.1, z + 0.05, true); const gl = glowSprite(2.6, 0xffa040); gl.position.set(x, cy - 0.85, z + 0.06); g.add(gl); glows.push(gl); }
+    else if (r < 0.55) put(rnd() < 0.5 ? 'kb/j_roots_long' : 'kb/j_roots_short', 1.0 + rnd() * 0.4, rnd() < 0.5 ? 126 / 300 : 258 / 225, x, cy + 0.15, z + 0.04, true);
+    else if (r < 0.7) put('kb/j_vine', 1.3, 89 / 300, x, cy + 0.15, z + 0.04, true);
+    else if (r < 0.85) { put(rnd() < 0.5 ? 'kb/j_niche_cry' : 'kb/j_niche', 0.95, 280 / 287, x, fy + 0.55, z - 0.1); }
+    else put('kb/j_beam', Math.min(1.9, cy - fy), 300 / 259, x, fy - 0.02, z - 0.12);
+    const q = rnd(); if (q < 0.3) put('kb/j_fern', 0.5, 300 / 178, x + 0.6, fy - 0.03, z + 0.12); else if (q < 0.55) put('kb/j_flowers', 0.45, 240 / 190, x + 0.6, fy - 0.03, z + 0.12); else if (q < 0.75) put('kb/j_rocks', 0.42, 278 / 185, x + 0.6, fy - 0.03, z + 0.12); else if (q < 0.85) put('kb/j_gold', 0.3, 249 / 132, x + 0.6, fy - 0.02, z + 0.12);
+  }
+  g.userData.glows = glows; return g;
+}

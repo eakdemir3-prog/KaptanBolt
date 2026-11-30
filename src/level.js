@@ -80,10 +80,11 @@ export function buildLevel(n) {
     // ---- gizli geçitler ----
     /** Gizli yeraltı geçidi: dışarıdan sıradan bir tepe (ek yeri yok). Sol yüzündeki sahte duvardan girilir (crack: önce şimşekle kır),
      *  kuyudan aşağı inilir; zeminin altında sola (sandık) ve sağa (altın + kalp) kollar; çıkış ileride, yayla tepenin üstüne fırlanır. */
-    secretCave(crack = false) {
-      b.at = b.x; const S = b.x, base = b.h, T = base + 2, D = base - 3, set = (x, y) => L.ceil.add(`${x},${y}`);
+    secretCave(crack = false, v = 0) {
+      b.at = b.x; const S = b.x, base = b.h, T = base + 2, D = base - 3, set = (x, y) => L.ceil.add(`${x},${y}`), un = (x, y) => L.ceil.delete(`${x},${y}`);
       const col = (x, h, vis) => { L.cols[x] = h; L.vis[x] = vis; };
-      for (let x = S - 8; x < S; x++) { col(x, D, base); for (let y = D + 2; y < base; y++) set(x, y); }       // sol kol (yüzeyin altında)
+      const left = v === 1 ? 5 : 8;
+      for (let x = S - left; x < S; x++) { col(x, D, base); for (let y = D + 2; y < base; y++) set(x, y); }       // sol kol (yüzeyin altında)
       for (let x = S; x < S + 3; x++) { col(x, D, T); for (let y = D + 2; y < base; y++) set(x, y); }          // giriş odası (zemini kapalı)
       for (let x = S + 3; x < S + 5; x++) col(x, D, T);                                                       // kuyu
       for (let x = S + 5; x < S + 15; x++) { col(x, D, T); for (let y = D + 2; y < T; y++) set(x, y); }       // sağ kol (tepenin altında)
@@ -91,14 +92,32 @@ export function buildLevel(n) {
       col(S + 17, T, T); b.x = S + 18;
       L.owx.push({ x0: S - 0.02, x1: S + 5, y: T, fake: true }, { x0: S + 15, x1: S + 17.02, y: T, fake: true });
       L.springs.push({ x: S + 15.6, y: D, kind: 3 });
-      L.chests.push({ x: S - 6.8, y: D });
-      for (let x = S - 5; x < S - 1; x += 1.2) L.coins.push({ x, y: D + 0.75, secret: true });
-      for (let x = S + 6; x < S + 14; x += 1.2) L.coins.push({ x, y: D + 0.75, secret: true });
-      L.hearts.push({ x: S + 11.5, y: D + 0.8, secret: true });
+      if (v === 0) { // düz uzun: solda sandık, sağda altın + kalp
+        L.chests.push({ x: S - 6.8, y: D });
+        for (let x = S - 5; x < S - 1; x += 1.2) L.coins.push({ x, y: D + 0.75, secret: true });
+        for (let x = S + 6; x < S + 14; x += 1.2) L.coins.push({ x, y: D + 0.75, secret: true });
+        L.hearts.push({ x: S + 11.5, y: D + 0.8, secret: true });
+      } else if (v === 1) { // ortası çukur + yükseltide sandık
+        for (let x = S + 7; x < S + 10; x++) col(x, D - 1, T);
+        for (let x = S + 9; x < S + 15; x++) un(x, D + 2); // yükseltiye zıplarken kafa çarpmasın
+        for (let x = S + 11; x < S + 14; x++) set(x, D); // yükselti: taban bloğu (0 yüksekliği boşluk sayıldığı için blokla)
+        L.chests.push({ x: S + 12.5, y: D + 1 });
+        for (let x = S + 7.3; x < S + 10; x += 1.1) L.coins.push({ x, y: D - 0.25, secret: true });
+        L.hearts.push({ x: S - 3.5, y: D + 0.8, secret: true });
+        for (let x = S - 2.5; x < S; x += 1.2) L.coins.push({ x, y: D + 0.75, secret: true });
+      } else { // yüksek oda + yüzen kaya üstünde sandık
+        for (let x = S + 7; x < S + 14; x++) { un(x, D + 2); un(x, D + 3); }
+        for (let x = S + 9; x < S + 12; x++) set(x, D + 1);
+        L.chests.push({ x: S + 10.5, y: D + 2 });
+        for (let x = S + 7.5; x < S + 9; x += 1) L.coins.push({ x, y: D + 0.75, secret: true });
+        for (let x = S + 12.3; x < S + 14; x += 1) L.coins.push({ x, y: D + 0.75, secret: true });
+        for (let x = S - 6; x < S - 1; x += 1.2) L.coins.push({ x, y: D + 0.75, secret: true });
+        L.hearts.push({ x: S - 7, y: D + 0.8, secret: true });
+      }
       L.coins.push({ x: S - 1.6, y: base + 0.75, hint: true }, { x: S + 0.6, y: base + 0.75, hint: true }); // ipucu: duvarın içine giden altın
       if (crack) for (let i = 0; i < 2; i++) L.iceb.set(`${S},${base + i}`, { x: S, y: base + i, crack: true });
-      L.unders.push({ x0: S - 8, x1: S + 17, yTop: T, yBot: D, enter: S });
-      L.secrets.push({ x0: S - 8, x1: S + 17, kind: crack ? 'crack' : 'fake' });
+      L.unders.push({ x0: S - left, x1: S + 17, yTop: T, yBot: D - (v === 1 ? 1 : 0), enter: S, v });
+      L.secrets.push({ x0: S - left, x1: S + 17, kind: crack ? 'crack' : 'fake' });
       b.h = T; return b;
     },
     /** Gizli yay: çalının tam arkasında; ekranın üstünde görünmeyen gizli ada (sandık, altın, kalp) */
@@ -138,6 +157,7 @@ export function buildLevel(n) {
   L.solid = (x, y) => {
     if (x < 0 || x >= L.w) return y < 40; // kenar duvarları
     const hc = cols[x]; if (hc && y < hc && y > -9) return true; // (yeraltı geçitlerinde zemin 0'ın altına inebilir)
+    if (L.ceil.size && L.ceil.has(`${x},${y}`)) return true;
     if (y < 0) return false;
     if (L.crates.has(`${x},${y}`)) return true;
     if (L.iceb.has(`${x},${y}`)) return true;
