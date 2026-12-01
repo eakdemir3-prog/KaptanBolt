@@ -203,8 +203,7 @@ function loadLevel(n) {
   for (const u of L.unders) if (!L.iceb.has(`${u.enter},${u.yTop - 2}`)) { const c = add(makeSprite(`kb/crack${THEME.n >= 7 ? 7 : THEME.n}`, 0.55, 1)); c.material = c.material.clone(); c.material.transparent = true; c.material.opacity = 0.35; c.position.set(u.enter + 0.45, u.yTop - 1.9, DEPTH / 2 + 0.03); } // ince ipucu: küçük soluk çatlak
   ents.corr = []; if (G.zone) setZoneLook(null); G.zone = null; G.warp = null; $('flash').style.opacity = '0';
   if (THEME.n === 1) { ents.mouths = []; for (const c of L.cliffs) { // orman: onaylı referanslardan tek parça tepe + kemer (giriş: tepe sağda; çıkış: aynası)
-      const MI = makeMound(c.y, c.x0 - 1.38, 1), MO = c.finish ? null : makeMound(c.y, c.x1 + 1.38, -1);
-      c.mR = MI.right; c.mL = MO ? MO.left : null; const m = add(MI.g); const out = MO ? add(MO.g) : null;
+      c.camIn = c.x0 - 3.51; c.camOut = c.x1 + 3.51; const m = add(makeHillPiece(c.y, c.camIn, 1)); const out = c.finish ? null : add(makeHillPiece(c.y, c.camOut, -1));
       if (c.lock) m.userData.setLocked(true); const q = { c, hill: m, rise: -1, out }; q.m = { userData: { unlock: () => { q.rise = 0; } } }; ents.mouths.push(q); } }
   else ents.mouths = L.cliffs.map((c) => { const jg = false;
     // Orman: giriş tepesinin düz sağ kenarı = yolun sonu (kamera ötesini göstermez); çıkış tepesi ayrı bir yerden başlıyormuş gibi (sol kenar = kamera sınırı)
@@ -1055,8 +1054,7 @@ function updateCamera(dt) {
   cam.look += (cam.dir * 1.6 - cam.look) * Math.min(1, dt * 1.3);
   let CX0 = G.zone ? G.zone.x0 + 6 : 7, CX1 = G.zone ? Math.max(G.zone.x0 + 6, G.zone.x1 - 6) : (L.mainW || L.w) - 7;
   if (!G.zone) { const halfW = Math.tan((camera.fov * Math.PI) / 360) * camera.position.z * camera.aspect; // tepe = yolun sonu: ekran tepenin düz kenarında biter
-    const hw2 = Math.tan((camera.fov * Math.PI) / 360) * (camera.position.z - 1.26) * camera.aspect; // höyük köşeye yaslanır: ekran höyüğün dış kenarında biter
-    for (const c of L.cliffs) { if (c.mR !== undefined) { if (p.x < c.x0 + 0.5) CX1 = Math.min(CX1, c.mR - hw2); if (c.mL !== null && !c.finish && p.x > c.x1 - 0.5) CX0 = Math.max(CX0, c.mL + hw2); continue; }
+    for (const c of L.cliffs) { if (c.camIn !== undefined) { if (p.x < c.x0 + 0.5) CX1 = Math.min(CX1, c.camIn); if (!c.finish && p.x > c.x1 - 0.5) CX0 = Math.max(CX0, c.camOut); continue; }
       if (c.R !== undefined && p.x < c.x0 + 0.5) CX1 = Math.min(CX1, c.R - halfW); if (c.Lx !== undefined && !c.finish && p.x > c.x1 - 0.5) CX0 = Math.max(CX0, c.Lx + halfW); } }
   if (G.zone && G.zone.Xl !== undefined) { const hw = Math.tan((camera.fov * Math.PI) / 360) * (camera.position.z - 1.26) * camera.aspect; CX0 = G.zone.Xl + hw; CX1 = Math.max(CX0, G.zone.Xr - hw); } // tünel: ekran iki kemerin dış kenarında biter
   let tx = Math.max(CX0, Math.min(CX1, p.x + cam.look));

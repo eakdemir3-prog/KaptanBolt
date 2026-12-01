@@ -857,10 +857,10 @@ function refPlane(name, wpx, hpx, ppu, opts = {}) {
 /** Tepe + kemer (dış). side 1: giriş (tepe sağda), -1: çıkış (aynalı, tepe solda). camX: kamera bu noktaya kilitliyken görüntü referansla birebir. */
 export function makeHillPiece(base, camX, side) {
   const g = new THREE.Group(), ppu = 130.2, cyP = base + 1.478;
-  const mk = (name) => { const m = refPlane(name, 2570, 1101, ppu); m.position.set(camX + side * (1285 - 935) / ppu, cyP + (420.5 - 290.5) / ppu, ZP); if (side < 0) m.scale.x = -1; g.add(m); return m; };
+  const mk = (name) => { const m = refPlane(name, 2570, 1101, ppu, { depthTest: false, depthWrite: false, order: 5 }); /* zeminin (çim şeridi dahil) önünde çizilir */ m.position.set(camX + side * (1285 - 935) / ppu, cyP + (420.5 - 290.5) / ppu, ZP); if (side < 0) m.scale.x = -1; g.add(m); return m; };
   mk('kb/j_cave_in'); let gate = null;
   if (side > 0) { // kemerli demir parmaklık: açıklık maskesiyle kırpılır, kalkarken taş kemerin arkasına girer
-    gate = mk('kb/j_gate_layer'); gate.position.z = ZP + 0.01; gate.renderOrder = 2;
+    gate = mk('kb/j_gate_layer'); gate.position.z = ZP + 0.01; gate.renderOrder = 6;
     const mt = gate.material; mt.depthWrite = false; mt.alphaTest = 0.02;
     const am = TL.load('props/kb/j_gate_mask.png'); mt.alphaMap = am; mt.map.wrapS = mt.map.wrapT = THREE.ClampToEdgeWrapping; mt.needsUpdate = true; gate.visible = false; }
   g.userData.setLocked = (v) => { if (gate) { gate.visible = v; gate.material.map.offset.y = 0; } };
