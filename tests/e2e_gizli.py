@@ -42,11 +42,11 @@ with sync_playwright() as p:
       await tap(sw[1]); await tap(sw[2]); const s1=on(); await tap(sw[0]); const s2=on(); res([s0,s1,s2]); })""")
     check("14: şalter B+C üç lazeri kapatır, A ikisini geri açar", r[0]=='111' and r[1]=='000' and r[2]=='110', r)
     # ışık taşları: yanlış sıra söner, doğru sıra köprüyü açar
-    r=ev("""new Promise(async res=>{"""+WAIT+""" const st=KB2.L.switches.filter(z=>z.kind==='stone').sort((a,b)=>a.order-b.order), p=KB2.player; const hb=KB2.L.hidbridges[0];
-      const tap=async(w)=>{ p.x=w.x; p.y=w.y; p.vy=0; await wt(0.3); p.x=w.x-1.5; await wt(0.3); };
+    r=ev("""new Promise(async res=>{"""+WAIT+""" const st=KB2.L.switches.filter(z=>z.kind==='stone').sort((a,b)=>a.order-b.order), p=KB2.player; const dr=KB2.L.doors.find(d=>d.id===st[0].id); KB2.G.state='play';
+      const tap=async(w)=>{ KB2.G.inv=99; KB2.G.hearts=3; p.x=w.x; p.y=w.y; p.vy=0; await wt(0.3); p.x=w.x-1.5; await wt(0.3); };
       await tap(st[1]); const wrong=KB2.ents.sw.filter(z=>z.kind==='stone').every(z=>!z.on); await tap(st[0]); await tap(st[1]); await tap(st[2]);
-      const sOk=KB2.G.opened.has(st[0].id); const onW=KB2.L.oneway.some(s=>Math.abs(s.x0-hb.x0)<0.01&&Math.abs(s.y-hb.y)<0.01); res([wrong, sOk, onW]); })""")
-    check("14: yanlış sırada taşlar söner, doğru sırada köprü belirir", r[0] and r[1] and r[2], r)
+      const sOk=KB2.G.opened.has(st[0].id); res([wrong, sOk, !!(dr&&dr.open)]); })""")
+    check("14: yanlış sırada taşlar söner, doğru sırada tünel kapısı açılır", r[0] and r[1] and r[2], r)
     # ipucu: 30 sn takılınca
     ev("KB2.load(17); 0"); pg.wait_for_timeout(600)
     r=ev("""new Promise(async res=>{"""+WAIT+""" const z=KB2.L.puzzles[0]; KB2.tp(z.x0+2); await wt(31); res([!!z.hinted, KB2.G.qT>0]); })""")

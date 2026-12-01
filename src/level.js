@@ -131,9 +131,9 @@ export function buildLevel(n) {
     /** Mağara ağzı (Mario borusu gibi): yol yüksek bir tepede biter; kemerden girince flaşla ayrı bir tünel alanına geçilir.
      *  lock: kilit kimliği (düğme/anahtar açar), fn: tünel içi içerik, finish: tünelin sonu bölüm bitişi */
     cave(lock, fn, finish = false) {
-      b.at = b.x; const base = b.h, x0 = b.x, W = 6, zid = L.zones.length + L.zq.length;
-      for (let i = 0; i < W; i++) L.cols[b.x++] = base + 12;
-      const back = { x: x0 + W + 1.0, y: base };
+      b.at = b.x; const base = b.h, x0 = b.x, W = 8, zid = L.zones.length + L.zq.length;
+      for (let i = 0; i < W; i++) { L.vis[b.x] = base; L.cols[b.x++] = base + 12; } // tepe çizimle görünür; arkadaki duvar görünmez
+      const back = { x: x0 + W + 1.1, y: base }; // çıkış kemerinin açıklığı
       L.cliffs.push({ x0, x1: x0 + W, y: base, lock, zid, finish });
       L.warps.push({ kind: 'in', x: x0, y: base, lock, zid, to: null });
       L.zq.push({ zid, fn, back, finish });
@@ -148,7 +148,7 @@ export function buildLevel(n) {
         const x1 = b.x; b.groundW(2, base + 16);
         for (let x = x0; x < x1; x++) for (let y = base + 5; y < base + 22; y++) L.ceil.add(`${x},${y}`);
         L.zones.push({ id: q.zid, x0, x1, y: base, h: 5, finish: q.finish });
-        const w = L.warps.find((z) => z.kind === 'in' && z.zid === q.zid); w.to = { x: x0 + 1.2, y: base };
+        const w = L.warps.find((z) => z.kind === 'in' && z.zid === q.zid); w.to = { x: x0 + 1.6, y: base };
         if (!q.finish) L.warps.push({ kind: 'out', x: x1, y: base, zid: q.zid, to: q.back });
       }
       L.zq = [];
@@ -197,7 +197,7 @@ export function buildLevel(n) {
   for (const r of L.rafts) { r.s = { x0: r.x, x1: r.x + r.w, y: r.t, dx: 0 }; r.ph = 0; L.oneway.push(r.s); }
   L.oneway.push(...L.owx);
   /** Işınlanma noktası: oyuncu kemere doğru yürüyüp duvara dayanınca (kilitliyse açık olmalı) */
-  L.warpAt = (p, opened) => { for (const w of L.warps) { if (w.lock && !(opened && opened.has(w.lock))) continue; if (p.x > w.x - 0.75 && p.x < w.x + 0.05 && Math.abs(p.y - w.y) < 0.3 && p.ground) return w; } return null; };
+  L.warpAt = (p, opened) => { for (const w of L.warps) { if (w.lock && !(opened && opened.has(w.lock))) continue; if (p.x > w.x - 1.0 && p.x < w.x + 0.05 && Math.abs(p.y - w.y) < 0.3 && p.ground) return w; /* kemer açıklığına girince */ } return null; };
   for (const R of L.rides) { R.s = { x0: R.cx0 - R.w / 2, x1: R.cx0 + R.w / 2, y: R.cy0, ride: R }; R.cx = R.cx0; R.cy = R.cy0; L.oneway.push(R.s); }
   for (const c of L.crumbles) { c.s = { x0: c.x - 0.05, x1: c.x + c.w + 0.05, y: c.y, crumble: true }; L.oneway.push(c.s); }
   L.groundAt = (x) => cols[Math.floor(x)] || 0;

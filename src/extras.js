@@ -38,12 +38,12 @@ const SECRET = {
 // ---- bulmaca şablonları (her biri kendi kontrol noktasıyla; yanlış yapınca sıkışma yok) ----
 let PID = 0;
 // tünel içi koşu: kısa zıplamalar, düşman, altın; bazen kalp
-const RUN = (b, k = 0) => {
-  b.ground(6).rowR(1, 0, 4); b.gap(2);
-  b.ground(10).e('bocek', 5, null, [2, 8]).rowR(1, 0, 3).rowR(7, 0, 2);
-  b.ground(8).platR(2, 2, 3).rowR(2, 2, 3); b.gap(2);
-  b.ground(8).e('kirpi', 4, null, [2, 6]).rowR(6, 0, 2);
-  if (k % 2) { b.ground(6).heart(3); }
+const RUN = (b, k = 0) => { // tünel içi: düz, kesintisiz taş yol; altınlar zıplamadan alınır
+  b.ground(8).rowR(2, 0, 5);
+  b.ground(10).e('bocek', 5, null, [2, 8]).rowR(1, 0, 2).rowR(8, 0, 2);
+  b.ground(8).rowR(1, 0, 6);
+  b.ground(10).e('kirpi', 5, null, [2, 8]).rowR(8, 0, 2);
+  if (k % 2) b.ground(6).heart(3);
 };
 const PUZ = {
   // düğme yukarıda: basamak kayalarıyla dolaşıp düğmeye bas, mağara kapısı açılsın; içeride koşu
@@ -66,7 +66,7 @@ const PUZ = {
     const ord = [['tri', 'circ', 'sq'], ['sq', 'tri', 'circ'], ['circ', 'sq', 'tri']][PID % 3];
     b.ground(8).cp(2);
     b.cave(null, (z) => { z.ground(16).sign(4, `order:${ord.join(',')}`).stone(7, id, 'circ', ord.indexOf('circ')).stone(10, id, 'sq', ord.indexOf('sq')).stone(13, id, 'tri', ord.indexOf('tri')).puzzle(-2, 24, id, `İpucu: tabeladaki sıra: ${ord.map((k) => ({ tri: '▲', circ: '●', sq: '■' })[k]).join(' ')}`);
-      const y = z.h; z.gap(8); z.hidBridge(z.at - 0.2, z.at + 8.2, y, id); z.groundW(8, y).rowR(3, 0, 3); });
+      z.ground(10).door(4, id, 5).rowR(6, 0, 3); z.ground(6).rowR(1, 0, 4); }); // doğru sırada kapı açılır (yol kesintisiz)
     b.ground(8).rowR(2, 0, 3); },
 };
 const PTYPES = ['door', 'key', 'laser', 'lights'];

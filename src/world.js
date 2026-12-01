@@ -815,11 +815,12 @@ export function makeUnderKit(L, u, seed) {
 /** Mağara ağzı: tepenin yüzüne oturan kemerli giriş (Orman: çizim; diğer dünyalar: kendi tünel kemeri). side: 1 giriş (sol yüz), -1 çıkış (sağ yüz) */
 export function makeCaveMouth(x, y, side, lock) {
   const g = new THREE.Group(), jungle = THEME.n === 1, k = KBI();
-  if (jungle) {
-    const Hf = 6.2, A = 514 / 654;
-    const a = sprite('kb/j_entr', Hf, A), b2 = sprite('kb/j_entr_lock', Hf, A);
-    for (const s of [a, b2]) { s.material = s.material.clone(); s.position.set(0, -0.08, 0); if (side < 0) s.scale.x = -1; g.add(s); }
-    b2.visible = !!lock; a.visible = !lock; g.userData = { unlock: () => { a.visible = true; b2.visible = false; } };
+  if (jungle) { // tek parça kavisli tepe, yatayda biraz sıkıştırılmış; x = düz kesik kenar (giriş: sağ kenar, çıkış: sol kenar)
+    const H = 6.2, A = 651 / 531, SX = 0.85, Wd = H * A * SX;
+    const a = sprite(side > 0 ? 'kb/j_hill_in' : 'kb/j_hill_out', H, A), b2 = side > 0 ? sprite('kb/j_hill_lock', H, 646 / 531) : null;
+    for (const s2 of [a, b2]) if (s2) { s2.material = s2.material.clone(); s2.scale.x = SX; s2.position.set(side > 0 ? -Wd / 2 : Wd / 2, -0.08, 0); g.add(s2); }
+    if (b2) { b2.visible = !!lock; a.visible = !lock; }
+    g.userData = { unlock: () => { a.visible = true; if (b2) b2.visible = false; }, W: Wd };
   } else {
     const Hf = 5.6, A = 278 / 320; const a = sprite(`kb/tunnel${k}`, Hf, A); a.position.set(0, -0.08, 0); if (side < 0) a.scale.x = -1; g.add(a);
     let gate = null; if (lock) { gate = sprite(lock === 'key' ? 'kb/gate_lock' : 'kb/gate', Hf * 0.55, 0.52); gate.position.set(0, -0.05, 0.05); g.add(gate); }
@@ -843,4 +844,32 @@ export function makeZone(L, z) {
   const arch = (x, flip) => { const s = sprite('kb/j_exit', 5.4, 514 / 654); s.material = s.material.clone(); s.material.color.setHex(tint); if (flip) s.scale.x = -1; s.position.set(x, y0 - 0.08, -0.62); g.add(s); };
   arch(z.x0 - 0.6, true); arch(z.x1 + 0.6, false);
   g.userData.glows = glows; return g;
+}
+
+// ---------- Orman tüneli: onaylı referans görüntülerinden (ekran eşlemeli düzlemler, z = 1.26) ----------
+// Kamera yerdeyken (cam.y = taban + 1.6) bu düzlemdeki 1 birim = 130.2 px (dış, 841 px yükseklik) / 112.1 px (iç, 724 px).
+const ZP = 1.26;
+function refPlane(name, wpx, hpx, ppu, opts = {}) {
+  const t = TL.load(`props/${name}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(wpx / ppu, hpx / ppu), new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: opts.alphaTest ?? 0.04, toneMapped: false, depthWrite: opts.depthWrite ?? true, depthTest: opts.depthTest ?? true }));
+  if (opts.order !== undefined) m.renderOrder = opts.order; return m;
+}
+/** Tepe + kemer (dış). side 1: giriş (tepe sağda), -1: çıkış (aynalı, tepe solda). camX: kamera bu noktaya kilitliyken görüntü referansla birebir. */
+export function makeHillPiece(base, camX, side) {
+  const g = new THREE.Group(), ppu = 130.2, cyP = base + 1.478;
+  const mk = (name) => { const m = refPlane(name, 2570, 1101, ppu); m.position.set(camX + side * (1285 - 935) / ppu, cyP + (420.5 - 290.5) / ppu, ZP); if (side < 0) m.scale.x = -1; g.add(m); return m; };
+  const open = mk('kb/j_cave_in'); let lock = null;
+  if (side > 0) { lock = mk('kb/j_cave_lock'); lock.visible = false; lock.position.z = ZP + 0.01; }
+  g.userData.setLocked = (v) => { if (lock) lock.visible = v; };
+  return g;
+}
+/** Tünel içi: sol kemer parçası + tekrar eden duvar/yol bandı + aynalı sağ kemer parçası (arka plan; her şey önünde çizilir) */
+export function makeJungleInside(z) {
+  const g = new THREE.Group(), ppu = 112.1, H = 1044, cy = z.y + 1.478, LW = 470 / ppu, BW = 1070 / ppu;
+  z.Xl = z.x0 - 1.76; z.Xr = z.x1 + 1.76;
+  const opt = { depthTest: false, depthWrite: false, alphaTest: 0.0 };
+  for (let x = z.Xl + LW; x < z.Xr - LW + 0.5; x += BW) { const b = refPlane('kb/j_in_band', 1070, H, ppu, { ...opt, order: -20 }); b.position.set(x + BW / 2, cy, ZP); g.add(b); }
+  const l = refPlane('kb/j_in_left', 470, H, ppu, { ...opt, order: -19 }); l.position.set(z.Xl + LW / 2, cy, ZP); g.add(l);
+  const r = refPlane('kb/j_in_left_f', 470, H, ppu, { ...opt, order: -18 }); r.scale.x = -1; r.position.set(z.Xr - LW / 2, cy, ZP); g.add(r);
+  return g;
 }

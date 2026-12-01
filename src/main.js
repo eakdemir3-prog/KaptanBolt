@@ -7,7 +7,7 @@ import { makeRobot, SKINS } from './game/robot.js';
 import { buildLevel, updateRafts } from './level.js';
 import { LEVELS } from './levels.js';
 import { rideBoard, rideStep, rideReset, P, stepPlayer, moveX, newPlayer, coinHit, applyFields } from './physics.js';
-import { THEME, THEMES, applyTheme, makeSpore, makeCrumble, makeQuicksand, makeStorm, makeIce, makeIcicle, makeBelt, makeLaser, buildWorld, backdrop, seed, makeCoin, makeSpring, makePost, setPost, makeBeam, makePortal, makeCage2D, makeSprite, ASPECT, makeBridge, makeRaft, makeRail, makeThorns, makeTunnel, makeUnder, makeUnderKit, makeCorridor, makeCaveMouth, makeZone, REVEAL, DEPTH, makeCrackBlock, makeChest, makeButton, makeDoor, makeLever, makeKey, makeStone, makeOrderSign, textTex } from './world.js';
+import { THEME, THEMES, applyTheme, makeSpore, makeCrumble, makeQuicksand, makeStorm, makeIce, makeIcicle, makeBelt, makeLaser, buildWorld, backdrop, seed, makeCoin, makeSpring, makePost, setPost, makeBeam, makePortal, makeCage2D, makeSprite, ASPECT, makeBridge, makeRaft, makeRail, makeThorns, makeTunnel, makeUnder, makeUnderKit, makeCorridor, makeCaveMouth, makeZone, makeHillPiece, makeJungleInside, REVEAL, DEPTH, makeCrackBlock, makeChest, makeButton, makeDoor, makeLever, makeKey, makeStone, makeOrderSign, textTex } from './world.js';
 import { hasChest } from './extras.js';
 import { sfx, unlockAudio } from './audio.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
@@ -168,7 +168,9 @@ function loadLevel(n) {
   setWorldTheme(themeOf(n));
   clearLevel(); seed(n);
   G.n = n; L = buildLevel(n);
-  buildWorld(levelRoot, L.vis.length ? { ...L, cols: L.cols.map((c, x) => L.vis[x] ?? c) } : L); // yeraltı geçitleri dışarıdan sıradan zemin görünür
+  { const cols = L.cols.map((c, x) => L.vis[x] ?? c); // yeraltı geçitleri dışarıdan sıradan zemin görünür
+    if (THEME.n === 1) for (const z of L.zones) for (let x = z.x0 - 2; x < z.x1 + 2; x++) cols[x] = 0; // orman tüneli: içi tamamen çizimle (taş yol dahil)
+    buildWorld(levelRoot, L.vis.length || L.zones.length ? { ...L, cols } : L); }
   for (const c of L.coins) { const m = add(makeCoin()); m.position.set(c.x, c.y, 0); ents.coins.push({ ...c, m, taken: false, ph: Math.random() * 6 }); }
   G.coinsTotal = L.coins.length + L.crates.size * 3;
   for (const e of L.enemies) {
@@ -200,8 +202,14 @@ function loadLevel(n) {
   ents.unders = L.unders.map((u) => { const k = add(makeUnderKit(L, u, G.n * 977 + u.x0)); return { ...u, a: 0, glows: k.userData.glows }; }); REVEAL.p.set(0, 0, 0, 0);
   for (const u of L.unders) if (!L.iceb.has(`${u.enter},${u.yTop - 2}`)) { const c = add(makeSprite(`kb/crack${THEME.n >= 7 ? 7 : THEME.n}`, 0.55, 1)); c.material = c.material.clone(); c.material.transparent = true; c.material.opacity = 0.35; c.position.set(u.enter + 0.45, u.yTop - 1.9, DEPTH / 2 + 0.03); } // ince ipucu: küçük soluk çatlak
   ents.corr = []; if (G.zone) setZoneLook(null); G.zone = null; G.warp = null; $('flash').style.opacity = '0';
-  ents.mouths = L.cliffs.map((c) => { const m = add(makeCaveMouth(c.x0 - 0.15, c.y, 1, c.lock)); const out = c.finish ? null : add(makeCaveMouth(c.x1 + 0.15, c.y, -1, null)); return { c, m, out }; });
-  ents.zones = L.zones.map((z) => { const k = add(makeZone(L, z)); return { z, k, glows: k.userData.glows }; });
+  if (THEME.n === 1) { ents.mouths = []; for (const c of L.cliffs) { // orman: onaylı referanslardan tek parça tepe + kemer (giriş: tepe sağda; çıkış: aynası)
+      c.camIn = c.x0 - 3.51; c.camOut = c.x1 + 3.51; const m = add(makeHillPiece(c.y, c.camIn, 1)); const out = c.finish ? null : add(makeHillPiece(c.y, c.camOut, -1));
+      if (c.lock) m.userData.setLocked(true); ents.mouths.push({ c, m: { userData: { unlock: () => m.userData.setLocked(false) } }, out }); } }
+  else ents.mouths = L.cliffs.map((c) => { const jg = false;
+    // Orman: giriş tepesinin düz sağ kenarı = yolun sonu (kamera ötesini göstermez); çıkış tepesi ayrı bir yerden başlıyormuş gibi (sol kenar = kamera sınırı)
+    if (jg) { const W = 6.2 * (651 / 531) * 0.85; c.R = c.x0 + W * 0.56 - 0.04; c.Lx = c.x1 + 0.6 - W * 0.56; }
+    const m = add(makeCaveMouth(jg ? c.R : c.x0 - 0.15, c.y, 1, c.lock)); const out = c.finish ? null : add(makeCaveMouth(jg ? c.Lx : c.x1 + 0.15, c.y, -1, null)); return { c, m, out }; });
+  ents.zones = L.zones.map((z) => { const k = add(THEME.n === 1 ? makeJungleInside(z) : makeZone(L, z)); return { z, k, glows: k.userData.glows || [] }; });
   for (const t of L.tunnels) {
     if (THEME.n !== 1) { add(makeTunnel(t.x0, t.x1, t.y0, t.h)); continue; } // diğer dünyaların koridor çizimleri gelene kadar
     const lockD = L.doors.find((d) => d.x === t.x0 && d.id === 'key'), K = makeCorridor(t, !!lockD); add(K.ext); add(K.int); add(K.fr);
@@ -1040,7 +1048,11 @@ function updateCamera(dt) {
   const md = Math.abs(p.vx) > 1 ? Math.sign(p.vx) : 0;
   if (md && md !== cam.dir) { cam.dirT += dt; if (cam.dirT > 0.4) { cam.dir = md; cam.dirT = 0; } } else cam.dirT = 0;
   cam.look += (cam.dir * 1.6 - cam.look) * Math.min(1, dt * 1.3);
-  const CX0 = G.zone ? G.zone.x0 + 6 : 7, CX1 = G.zone ? Math.max(G.zone.x0 + 6, G.zone.x1 - 6) : (L.mainW || L.w) - 7;
+  let CX0 = G.zone ? G.zone.x0 + 6 : 7, CX1 = G.zone ? Math.max(G.zone.x0 + 6, G.zone.x1 - 6) : (L.mainW || L.w) - 7;
+  if (!G.zone) { const halfW = Math.tan((camera.fov * Math.PI) / 360) * camera.position.z * camera.aspect; // tepe = yolun sonu: ekran tepenin düz kenarında biter
+    for (const c of L.cliffs) { if (c.camIn !== undefined) { if (p.x < c.x0 + 0.5) CX1 = Math.min(CX1, c.camIn); if (!c.finish && p.x > c.x1 - 0.5) CX0 = Math.max(CX0, c.camOut); continue; }
+      if (c.R !== undefined && p.x < c.x0 + 0.5) CX1 = Math.min(CX1, c.R - halfW); if (c.Lx !== undefined && !c.finish && p.x > c.x1 - 0.5) CX0 = Math.max(CX0, c.Lx + halfW); } }
+  if (G.zone && G.zone.Xl !== undefined) { const hw = Math.tan((camera.fov * Math.PI) / 360) * (camera.position.z - 1.26) * camera.aspect; CX0 = G.zone.Xl + hw; CX1 = Math.max(CX0, G.zone.Xr - hw); } // tünel: ekran iki kemerin dış kenarında biter
   let tx = Math.max(CX0, Math.min(CX1, p.x + cam.look));
   const b = ents.boss; if (b && b.wallsUp) tx = (b.x0 + b.x1) / 2; // boss savaşında arena sabit
   // dikey: yerdeyken basılan yüksekliğe oturur; havada yalnızca çok yükselince/düşünce takip eder
