@@ -87,7 +87,7 @@ export function stepPlayer(L, p, inp, dt, ev = []) {
   p.jt = (p.jt || 0) + dt;
   if (!inp.jump && !p.noCut && !p.cut && p.vy > 0 && p.jt >= P.MIN_JUMP) { p.vy *= P.CUT; p.cut = true; }
   if (p.vy <= 0) p.noCut = false;
-  let g = p.vy > 0 ? P.G_UP : P.G_DOWN;
+  let g = (p.vy > 0 ? P.G_UP : P.G_DOWN) * (p.gk || 1);
   if (Math.abs(p.vy) < 2 && inp.jump && !p.ground) g *= P.G_APEX;
   p.vy = Math.max(-P.MAXFALL, p.vy - g * dt);
   if (moveX(L, p, p.vx * dt, P.PW, P.PH)) p.vx = 0;

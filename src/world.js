@@ -895,3 +895,60 @@ export function makeMound(base, ax, side) {
   const bb = side > 0 ? [0, 1636] : [0, 1631];
   return { g, left: ax + (bb[0] - acx) / ppu, right: ax + (bb[1] - acx) / ppu };
 }
+
+// ---------- Dünyalara özel tüneller (ChatGPT çizimleri; tools/artkit.py ile hazırlanır) ----------
+/** Bölüm ve dünyaya göre tünel içi seti. null → Orman'ın fenerli madeni (makeJungleInside) */
+export function tunnelKit(n) {
+  const w = THEME.n, i = n - (Math.ceil(n / 20) - 1) * 20;
+  if (w === 1) return [12, 16].includes(i) ? 'ok' : [14, 17].includes(i) ? 'on' : null;
+  if (w === 6) return { 6: 'k1', 14: 'k1', 9: 'k2', 17: 'k2', 12: 'k3', 16: 'k3' }[i] || 'k1'; // kristal: asansör / portal / kuyu
+  if (w > 7) return 'zone';
+  return [6, 12, 16].includes(i) ? `${w}a` : `${w}b`;
+}
+/** Tünel içi: tekrar eden duvar+zemin bandı (aynalı çift, dikişsiz) ve iki uçta dışarıyı gösteren kemer */
+export function makeArtInside(z, k) {
+  const g = new THREE.Group(), ppu = 112.1, H = 1044, cy = z.y + 1.478, BW = 4080 / ppu;
+  z.Xl = z.x0 - 1.76; z.Xr = z.x1 + 1.76;
+  const opt = { depthTest: false, depthWrite: false, alphaTest: 0.0 };
+  for (let x = z.Xl - 1; x < z.Xr + 1; x += BW) { const b = refPlane(`kb/t_${k}_band`, 4080, H, ppu, { ...opt, order: -20 }); b.position.set(x + BW / 2, cy, ZP); g.add(b); }
+  const AH = ({ k1: 3.9, k2: 3.4, k3: 2.5 })[k] || 3.55, yb = cy + (522 - 652) / ppu; // kemer zemin şeridinin üst yüzüne oturur
+  const arch = (x, flip) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, visible: false }));
+    m.renderOrder = -19; m.position.set(x, yb + AH / 2, ZP);
+    TL.load(`props/kb/t_${k}_arch.webp`, (t) => { t.colorSpace = THREE.SRGBColorSpace; m.material.map = t; m.material.visible = true; m.material.needsUpdate = true; m.scale.set(AH * (t.image.width / t.image.height) * (flip ? -1 : 1), AH, 1); });
+    g.add(m); };
+  arch(z.x0 + 0.02, false); arch(z.x1 - 0.02, true);
+  return g;
+}
+const HILLS = { 2: { ac: 522, fl: 1025, op: [385, 660, 760], R: 1430 }, 3: { ac: 335, fl: 1000, op: [215, 455, 780], R: 1393 }, 4: { ac: 460, fl: 1035, op: [310, 610, 810], R: 1368 }, 5: { ac: 435, fl: 1030, op: [285, 585, 780], R: 1390 }, 7: { ac: 370, fl: 1040, op: [225, 515, 700], R: 1427 } };
+/** Dış dağ: giriş tepesi + aynası (düz kenarları ortada birleşir) → iki eteğinde kemer. Kilitliyse girişte bakır parmaklık */
+export function makeArtHill(c, w, lock) {
+  const h = HILLS[w], g = new THREE.Group(); if (!h) return g;
+  const AX0 = c.x0 - 1.4, AX1 = c.x1 + 1.4, mid = (AX0 + AX1) / 2, ppu = (h.R - h.ac) / (mid - AX0);
+  const cx = AX0 + (h.R / 2 - h.ac) / ppu, cy = c.y + (h.fl - 543) / ppu - 0.04;
+  for (const s of [1, -1]) { const m = refPlane(`kb/t_hill${w}`, h.R, 1086, ppu, { depthTest: false, depthWrite: false, order: 5 }); m.position.set(s > 0 ? cx : 2 * mid - cx, cy, ZP); if (s < 0) m.scale.x = -1; g.add(m); }
+  let gate = null, gy = 0, gh = 0;
+  if (lock) { const [o0, o1, ot] = h.op, gw = ((o1 - o0) / ppu) * 1.04; gh = ((h.fl - ot) / ppu) * 1.03;
+    const t = TL.load('props/kb/gate_cu.webp'); t.colorSpace = THREE.SRGBColorSpace;
+    gate = new THREE.Mesh(new THREE.PlaneGeometry(gw, gh), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+    gate.renderOrder = 6; gy = c.y - 0.04 + gh / 2; gate.position.set(AX0 + ((o0 + o1) / 2 - h.ac) / ppu, gy, ZP + 0.01); g.add(gate); }
+  g.userData.setLocked = (v) => { if (gate) { gate.visible = v; gate.position.y = gy; gate.material.opacity = 1; } };
+  g.userData.raise = (k) => { if (!gate) return; gate.position.y = gy + k * gh * 0.85; gate.material.opacity = 1 - k * k; gate.visible = k < 1; };
+  return g;
+}
+
+/** Kristal Mağaralar: tünel yerine özel geçit nesnesi (asansör / portal / kuyu); kayalık duvarın iki eteğinde. Kilitliyse önünde bakır parmaklık */
+export function makeCrystalGate(c, k, lock) {
+  const g = new THREE.Group(), H = ({ k1: 3.9, k2: 3.3, k3: 2.4 })[k];
+  const put = (x, flip) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, visible: false, depthWrite: false }));
+    m.position.set(x, c.y + H / 2 - 0.03, -0.45); m.renderOrder = 1;
+    TL.load(`props/kb/t_${k}_arch.webp`, (t) => { t.colorSpace = THREE.SRGBColorSpace; m.material.map = t; m.material.visible = true; m.material.needsUpdate = true; m.scale.set(H * (t.image.width / t.image.height) * (flip ? -1 : 1), H, 1); });
+    g.add(m); return m; };
+  const a = put(c.x0 - 1.3, false); if (!c.finish) put(c.x1 + 1.3, true);
+  let gate = null; const gh = 2.5, gy = c.y + gh / 2 - 0.03;
+  if (lock) { const t = TL.load('props/kb/gate_cu.webp'); t.colorSpace = THREE.SRGBColorSpace;
+    gate = new THREE.Mesh(new THREE.PlaneGeometry(1.75, gh), new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false, depthWrite: false })); gate.renderOrder = 2; gate.position.set(c.x0 - 1.3, gy, 0.35); g.add(gate); }
+  g.userData.setLocked = (v) => { if (gate) { gate.visible = v; gate.position.y = gy; gate.material.opacity = 1; } };
+  g.userData.raise = (q) => { if (!gate) return; gate.position.y = gy + q * gh * 0.9; gate.material.opacity = 1 - q * q; gate.visible = q < 1; };
+  g.userData.portal = k === 'k2' ? a : null;
+  return g;
+}
