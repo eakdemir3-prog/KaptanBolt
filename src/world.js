@@ -858,9 +858,13 @@ function refPlane(name, wpx, hpx, ppu, opts = {}) {
 export function makeHillPiece(base, camX, side) {
   const g = new THREE.Group(), ppu = 130.2, cyP = base + 1.478;
   const mk = (name) => { const m = refPlane(name, 2570, 1101, ppu); m.position.set(camX + side * (1285 - 935) / ppu, cyP + (420.5 - 290.5) / ppu, ZP); if (side < 0) m.scale.x = -1; g.add(m); return m; };
-  const open = mk('kb/j_cave_in'); let lock = null;
-  if (side > 0) { lock = mk('kb/j_cave_lock'); lock.visible = false; lock.position.z = ZP + 0.01; }
-  g.userData.setLocked = (v) => { if (lock) lock.visible = v; };
+  mk('kb/j_cave_in'); let gate = null;
+  if (side > 0) { // kemerli demir parmaklık: açıklık maskesiyle kırpılır, kalkarken taş kemerin arkasına girer
+    gate = mk('kb/j_gate_layer'); gate.position.z = ZP + 0.01; gate.renderOrder = 2;
+    const mt = gate.material; mt.depthWrite = false; mt.alphaTest = 0.02;
+    const am = TL.load('props/kb/j_gate_mask.png'); mt.alphaMap = am; mt.map.wrapS = mt.map.wrapT = THREE.ClampToEdgeWrapping; mt.needsUpdate = true; gate.visible = false; }
+  g.userData.setLocked = (v) => { if (gate) { gate.visible = v; gate.material.map.offset.y = 0; } };
+  g.userData.raise = (k) => { if (!gate) return; gate.material.map.offset.y = -0.4 * k; gate.visible = k < 1; }; // 0 → kapalı, 1 → tamamen yukarıda
   return g;
 }
 /** Tünel içi: sol kemer parçası + tekrar eden duvar/yol bandı + aynalı sağ kemer parçası (arka plan; her şey önünde çizilir) */

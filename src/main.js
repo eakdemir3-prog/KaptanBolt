@@ -204,7 +204,7 @@ function loadLevel(n) {
   ents.corr = []; if (G.zone) setZoneLook(null); G.zone = null; G.warp = null; $('flash').style.opacity = '0';
   if (THEME.n === 1) { ents.mouths = []; for (const c of L.cliffs) { // orman: onaylı referanslardan tek parça tepe + kemer (giriş: tepe sağda; çıkış: aynası)
       c.camIn = c.x0 - 3.51; c.camOut = c.x1 + 3.51; const m = add(makeHillPiece(c.y, c.camIn, 1)); const out = c.finish ? null : add(makeHillPiece(c.y, c.camOut, -1));
-      if (c.lock) m.userData.setLocked(true); ents.mouths.push({ c, m: { userData: { unlock: () => m.userData.setLocked(false) } }, out }); } }
+      if (c.lock) m.userData.setLocked(true); const q = { c, hill: m, rise: -1, out }; q.m = { userData: { unlock: () => { q.rise = 0; } } }; ents.mouths.push(q); } }
   else ents.mouths = L.cliffs.map((c) => { const jg = false;
     // Orman: giriş tepesinin düz sağ kenarı = yolun sonu (kamera ötesini göstermez); çıkış tepesi ayrı bir yerden başlıyormuş gibi (sol kenar = kamera sınırı)
     if (jg) { const W = 6.2 * (651 / 531) * 0.85; c.R = c.x0 + W * 0.56 - 0.04; c.Lx = c.x1 + 0.6 - W * 0.56; }
@@ -218,7 +218,7 @@ function loadLevel(n) {
   }
   ents.chests = L.chests.map((c) => { const m = add(makeChest()); m.position.set(c.x, c.y, 0.1); return { ...c, m, open: false, t: 0 }; });
   ents.sw = L.switches.map((w) => { const m = w.kind === 'button' ? makeButton() : w.kind === 'lever' ? makeLever(w.id.slice(-1)) : w.kind === 'key' ? makeKey() : makeStone(w.sym); add(m); m.position.set(w.x, w.y + (w.kind === 'key' ? 0.9 : 0), w.kind === 'stone' ? -0.3 : 0.1); toActor(m); return { ...w, m, on: false, inside: false }; });
-  ents.doors = L.doors.map((d) => { const m = add(makeDoor(d.h, d.pillar, d.id === 'key', d.y0 + d.h)); m.position.set(d.x, d.y0, 0); toActor(m); return { d, m, t: 0 }; });
+  ents.doors = L.doors.map((d) => { if (d.cave) { const m = add(new THREE.Group()); return { d, m: Object.assign(m, { userData: { gate: new THREE.Group() } }), t: 0 }; } const m = add(makeDoor(d.h, d.pillar, d.id === 'key', d.y0 + d.h)); m.position.set(d.x, d.y0, 0); toActor(m); return { d, m, t: 0 }; });
   ents.hidb = L.hidbridges.map((hb) => { const m = add(makeBridge(hb.x0, hb.x1, hb.y)); m.visible = false; return { hb, m }; });
   ents.bushes = L.bushes.map((bu) => { const m = add(makeSprite('bush1', 1.9, 679 / 275)); m.position.set(bu.x, bu.y - 0.08, 1.15); return { ...bu, m }; });
   if (!KEYLESS) { KEYLESS = makeSprite('kb/gate', 1, 1).material.map; }
@@ -360,7 +360,8 @@ function updateWarp(dt) {
 function openId(id) {
   if (G.opened.has(id)) return; G.opened.add(id);
   for (const q of ents.mouths || []) if (q.c.lock === id) { q.m.userData.unlock(); for (let k = 0; k < 14; k++) spark(q.c.x0 - 0.2, q.c.y + 1.6, 0.9); burst(q.c.x0 - 0.2, q.c.y + 1.6, 0xffd23a, 16); sfx.spring(); shake = Math.max(shake, 0.25); toast(id === 'key' ? '🔓 Kilit açıldı! Mağaraya gir' : '🚪 Mağara kapısı açıldı!'); }
-  for (const q of ents.doors) if (q.d.id === id) { q.d.open = true; sfx.spring(); shake = Math.max(shake, 0.25); toast(id === 'key' ? '🔓 Kilit açıldı!' : '🚪 Kapı açıldı!'); }
+  for (const q of ents.doors) if (q.d.id === id && q.d.cave) q.d.open = true;
+  for (const q of ents.doors) if (q.d.id === id && !q.d.cave) { q.d.open = true; sfx.spring(); shake = Math.max(shake, 0.25); toast(id === 'key' ? '🔓 Kilit açıldı!' : '🚪 Kapı açıldı!'); }
   for (const h of ents.hidb) if (h.hb.id === id) { h.m.visible = true; L.oneway.push({ x0: h.hb.x0, x1: h.hb.x1, y: h.hb.y }); for (let x = h.hb.x0; x < h.hb.x1; x += 0.7) spark(x, h.hb.y, 0.6); sfx.checkpoint(); toast('✨ Köprü belirdi!'); }
 }
 function updateSecrets(dt) {
@@ -399,9 +400,12 @@ function updateSecrets(dt) {
     }
   }
   for (const q of ents.mouths || []) if (q.c.lock === 'key' && G.key && !G.opened.has('key') && Math.abs(p.x - q.c.x0) < 2.5) openId('key');
+  for (const q of ents.mouths || []) if (q.hill) { q.hill.visible = !G.zone && p.x < q.c.x0 + 1; if (q.out) q.out.visible = !G.zone && p.x > q.c.x1 - 1; } // giriş ve çıkış tepeleri birbirinin üstüne binmesin
+  for (const q of ents.mouths || []) if (q.rise >= 0 && q.rise < 1) { q.rise = Math.min(1, q.rise + dt / 1.1); const k = q.rise * q.rise * (3 - 2 * q.rise); q.hill.userData.raise(k); if (Math.random() < 0.5) dust(q.c.x0 - 1.1 + (Math.random() - 0.5) * 1.6, q.c.y + 0.1, 1); if (q.rise < 0.9) shake = Math.max(shake, 0.08); }
   for (const zq of ents.zones || []) for (const gl of zq.glows) gl.material.opacity = 0.42 + Math.sin(G.t * 9 + gl.userData.flick) * 0.06 + Math.sin(G.t * 23 + gl.userData.flick) * 0.04;
   for (const q of ents.doors) {
     if (q.d.id === 'key' && !q.d.open && G.key && Math.abs(p.x - q.d.x) < 2.4) openId('key');
+    if (q.d.cave) continue;
     if (q.d.open) { if (!q.t && q.d.id === 'key') { q.m.userData.sp.material.map = KEYLESS || q.m.userData.sp.material.map; for (let k = 0; k < 12; k++) spark(q.d.x + 0.5, q.d.y0 + q.d.h / 2, 0.8); burst(q.d.x + 0.5, q.d.y0 + q.d.h / 2, 0xffd23a, 14); } q.t += dt; q.m.userData.gate.position.y = Math.min(q.d.h + 0.2, Math.max(0, q.t - 0.25) * 2.6); if (q.t < 1.3 && Math.random() < 0.3) dust(q.d.x + 0.5, q.d.y0 + 0.2, 1); }
     else if (q.d.id === 'key' && !G.key && Math.abs(p.x - (q.d.x - 0.4)) < 0.9 && !G.lockTip) { G.lockTip = true; toast('🔒 Kilitli! Anahtar lazım'); }
   }

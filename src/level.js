@@ -135,6 +135,7 @@ export function buildLevel(n) {
       for (let i = 0; i < W; i++) { L.vis[b.x] = base; L.cols[b.x++] = base + 12; } // tepe çizimle görünür; arkadaki duvar görünmez
       const back = { x: x0 + W + 1.1, y: base }; // çıkış kemerinin açıklığı
       L.cliffs.push({ x0, x1: x0 + W, y: base, lock, zid, finish });
+      if (lock) L.doors.push({ x: x0 - 2, y0: base, h: 4, id: lock, pillar: 0, cave: true }); // kilitliyken parmaklık açıklığı kapatır
       L.warps.push({ kind: 'in', x: x0, y: base, lock, zid, to: null });
       L.zq.push({ zid, fn, back, finish });
       b.h = base; if (!finish) { b.groundW(4, base); } return b;
