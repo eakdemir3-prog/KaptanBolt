@@ -21,5 +21,13 @@ with sync_playwright() as p:
     r=ev("""new Promise(async res=>{"""+W+""" const c=KB2.L.cliffs[0], p=KB2.player, I=KB2.input, G=KB2.G; G.cages=KB2.ents.cages.length; KB2.tp(c.x0-2); I.right=true; const T0=G.t; while(!G.zone && G.t-T0<5) await wt(0.03); await wt(0.5);
       const z=G.zone; p.x=KB2.L.end.x-2; p.y=KB2.L.end.y+0.05; p.vy=0; const T1=G.t; while(G.state==='play' && G.t-T1<5) await wt(0.05); I.right=false; res([c.finish, !!z, KB2.L.end.x>z.x0, G.state]); })""")
     check("9: bitiş tüneli: içerdeki bitişe ulaşınca bölüm biter", r[0] and r[1] and r[2] and r[3]!='play', r)
+    ev("KB2.load(14); 0"); pg.wait_for_timeout(600)
+    r=ev("""new Promise(async res=>{"""+W+""" const c=KB2.L.cliffs[0], p=KB2.player, I=KB2.input, G=KB2.G, o=[];
+      const walk=async(d,cond,lim=5)=>{ I.right=d>0; I.left=d<0; const T=G.t; while(!cond() && G.t-T<lim) await wt(0.02); I.right=I.left=false; await wt(0.9); };
+      KB2.ents.enemies.forEach(e=>{e.alive=false; if(e.m) e.m.visible=false});
+      KB2.tp(c.x0-3); await wt(0.3); await walk(1,()=>!!G.zone); await walk(-1,()=>!G.zone); o.push(!G.zone && p.x<c.x0);
+      await walk(1,()=>!!G.zone); o.push(!!G.zone); const z=G.zone; p.x=z.x1-2; await wt(0.2); await walk(1,()=>!G.zone);
+      await walk(-1,()=>!!G.zone); o.push(!!G.zone && p.x>z.x0); res(o)})""")
+    check("14: tünelden geri yürüyünce girişten dışarı çıkılır, tekrar girilir; çıkıştan geri yürüyünce tünele dönülür", all(r), r)
     check("JS hatası yok", not errs, errs[:3])
     print(f"{sum(res)}/{len(res)}")

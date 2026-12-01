@@ -352,7 +352,7 @@ function updateWarp(dt) {
   }
   const W = G.warp; W.t += dt; fl.style.opacity = String(W.t < 0.22 ? W.t / 0.22 : Math.max(0, 1 - (W.t - 0.32) / 0.3));
   if (W.t >= 0.22 && !W.done) { W.done = true; const w = W.w; p.x = w.to.x; p.y = w.to.y + 0.02; p.vx = p.vy = 0; p.face = 1; camSnap = true;
-    const z = w.kind === 'in' ? L.zones.find((q) => q.id === w.zid) : null; setZoneLook(z); G.cp = { x: p.x, y: p.y }; if (z && !G.zoneTip) { G.zoneTip = true; toast('🏮 Tünele girdin!'); } }
+    const z = w.kind === 'in' || w.kind === 'reenter' ? L.zones.find((q) => q.id === w.zid) : null; p.face = w.to.face || 1; setZoneLook(z); G.cp = { x: p.x, y: p.y }; if (z && !G.zoneTip) { G.zoneTip = true; toast('🏮 Tünele girdin!'); } }
   if (W.t > 0.62) { fl.style.opacity = '0'; G.warp = null; }
   return true;
 }

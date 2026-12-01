@@ -137,7 +137,7 @@ export function buildLevel(n) {
       L.cliffs.push({ x0, x1: x0 + W, y: base, lock, zid, finish });
       if (lock) L.doors.push({ x: x0 - 2, y0: base, h: 4, id: lock, pillar: 0, cave: true }); // kilitliyken parmaklık açıklığı kapatır
       L.warps.push({ kind: 'in', x: x0, y: base, lock, zid, to: null });
-      L.zq.push({ zid, fn, back, finish });
+      L.zq.push({ zid, fn, back, finish, front: { x: x0 - 1.5, y: base, face: -1 }, cx1: x0 + W, cy: base });
       b.h = base; if (!finish) { b.groundW(4, base); } return b;
     },
     /** Tünel alanlarını bölümün sonuna, ana yoldan ayrı kur (oyuncu yalnızca kemerden ışınlanarak gelir) */
@@ -151,6 +151,8 @@ export function buildLevel(n) {
         L.zones.push({ id: q.zid, x0, x1, y: base, h: 5, finish: q.finish });
         const w = L.warps.find((z) => z.kind === 'in' && z.zid === q.zid); w.to = { x: x0 + 1.6, y: base };
         if (!q.finish) L.warps.push({ kind: 'out', x: x1, y: base, zid: q.zid, to: q.back });
+        L.warps.push({ kind: 'back', dir: -1, x: x0, y: base, zid: q.zid, to: q.front }); // tünelden geri: giriş kemerinden dışarı
+        if (!q.finish) L.warps.push({ kind: 'reenter', dir: -1, x: q.cx1, y: q.cy, zid: q.zid, to: { x: x1 - 1.6, y: base, face: -1 } }); // çıkıştan geri: tünele tekrar
       }
       L.zq = [];
     },
@@ -198,7 +200,7 @@ export function buildLevel(n) {
   for (const r of L.rafts) { r.s = { x0: r.x, x1: r.x + r.w, y: r.t, dx: 0 }; r.ph = 0; L.oneway.push(r.s); }
   L.oneway.push(...L.owx);
   /** Işınlanma noktası: oyuncu kemere doğru yürüyüp duvara dayanınca (kilitliyse açık olmalı) */
-  L.warpAt = (p, opened) => { for (const w of L.warps) { if (w.lock && !(opened && opened.has(w.lock))) continue; if (p.x > w.x - 1.0 && p.x < w.x + 0.05 && Math.abs(p.y - w.y) < 0.3 && p.ground) return w; /* kemer açıklığına girince */ } return null; };
+  L.warpAt = (p, opened) => { for (const w of L.warps) { if (w.lock && !(opened && opened.has(w.lock))) continue; const ok = w.dir < 0 ? p.x < w.x + 1.0 && p.x > w.x - 0.05 && p.face < 0 : p.x > w.x - 1.0 && p.x < w.x + 0.05; if (ok && Math.abs(p.y - w.y) < 0.3 && p.ground) return w; /* kemer açıklığına girince */ } return null; };
   for (const R of L.rides) { R.s = { x0: R.cx0 - R.w / 2, x1: R.cx0 + R.w / 2, y: R.cy0, ride: R }; R.cx = R.cx0; R.cy = R.cy0; L.oneway.push(R.s); }
   for (const c of L.crumbles) { c.s = { x0: c.x - 0.05, x1: c.x + c.w + 0.05, y: c.y, crumble: true }; L.oneway.push(c.s); }
   L.groundAt = (x) => cols[Math.floor(x)] || 0;
