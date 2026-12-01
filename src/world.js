@@ -877,3 +877,21 @@ export function makeJungleInside(z) {
   const r = refPlane('kb/j_in_left_f', 470, H, ppu, { ...opt, order: -18 }); r.scale.x = -1; r.position.set(z.Xr - LW / 2, cy, ZP); g.add(r);
   return g;
 }
+
+/** Orman mağara höyüğü (tek parça çizim). side 1: giriş, -1: çıkış. ax: kemer açıklığının ortası (dünya x), base: zemin.
+ *  Çizimde taş döşemenin ön kenarı (y=770) zemin hizasına oturur. Dönüş: { g, left, right } (dünya x sınırları) */
+export function makeMound(base, ax, side) {
+  const g = new THREE.Group(), ppu = 158, W = side > 0 ? 1656 : 1655, H = 1210, acx = side > 0 ? 935 : 715, fy = 770;
+  const plane = (name) => { const m = refPlane(name, W, H, ppu); m.position.set(ax + (W / 2 - acx) / ppu, base + (fy - H / 2) / ppu, ZP); g.add(m); return m; };
+  plane(side > 0 ? 'kb/j_mound_in' : 'kb/j_mound_out');
+  const gp = (name) => { const m = refPlane(name, W, 950, ppu); m.position.set(ax + (W / 2 - acx) / ppu, base + (fy - 475) / ppu, ZP); g.add(m); return m; };
+  let gate = null;
+  if (side > 0) {
+    gate = gp('kb/j_mgate'); gate.position.z = ZP + 0.01; gate.renderOrder = 2;
+    const mt = gate.material; mt.depthWrite = false; mt.alphaTest = 0.02; mt.alphaMap = TL.load('props/kb/j_mgate_mask.png'); mt.map.wrapS = mt.map.wrapT = THREE.ClampToEdgeWrapping; mt.needsUpdate = true; gate.visible = false;
+  }
+  g.userData.setLocked = (v) => { if (gate) { gate.visible = v; gate.material.map.offset.y = 0; } };
+  g.userData.raise = (k) => { if (!gate) return; gate.material.map.offset.y = -0.45 * k; gate.visible = k < 1; };
+  const bb = side > 0 ? [0, 1636] : [0, 1631];
+  return { g, left: ax + (bb[0] - acx) / ppu, right: ax + (bb[1] - acx) / ppu };
+}
