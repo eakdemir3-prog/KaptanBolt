@@ -27,6 +27,13 @@ const W14 = {
   },
 };
 const lib = (w) => (w <= 4 ? { ...CP, ...W14[w] } : { ...CP, ...W5[w === 7 ? 8 : w] });
+// Yeşil Vadi: zıplama ağırlıklı ek parçalar (adalar, sütunlar, çukur zinciri)
+const JUMP1 = {
+  isles: (b) => { b.ground(3, 2); b.gap(7).plat(1, 3, 2).plat(4, 4, 2).row(1, 3, 2).row(4, 4, 2); b.ground(5, 2).row(1, 2, 3); },
+  pillars: (b) => { b.ground(3, 2); b.gap(2); b.ground(2, 3).row(0, 3, 2); b.gap(2); b.ground(2, 4).row(0, 4, 2); b.gap(2); b.ground(3, 3).row(0, 3, 3); b.gap(2); b.ground(5, 2); },
+  hopper: (b) => { b.ground(7, 2).e('kirpi', 4, null, [1, 6]); b.gap(3); b.ground(2, 2).row(0, 2, 2); b.gap(3); b.ground(8, 2).e('bocek', 4, null, [1, 7]).row(1, 2, 3); },
+  ledges: (b) => { b.ground(4, 2); b.ground(4, 4).row(0, 4, 3); b.gap(3); b.ground(4, 4).row(0, 4, 3); b.ground(6, 2).e('bocek', 3, null, [1, 5]); },
+};
 const fillers = (w) => Object.keys(w <= 4 ? W14[w] : W5[w === 7 ? 8 : w]).concat(['gap2', 'enemy', 'kirpi']);
 
 // ---- gizli geçit şablonları ----
@@ -86,8 +93,8 @@ export const hasChest = (n) => !!plan(n).secret;
 export function addExtras(n, def, b, L) {
   if (def.boss) return;
   const pl = plan(n); const w = Math.ceil(n / 20), chase = !!def.chase;
-  const rides = L.rides.length > 0, fill = pl.len === 'long' && !rides ? 4 : 1;
-  if (!pl.secret && !pl.puzzles.length && pl.len !== 'long' && !pl.finish) return;
+  const rides = L.rides.length > 0, w1 = w === 1 && !chase, fill = pl.len === 'long' && !rides ? (w1 ? 5 : 4) : w1 && pl.len === 'normal' ? 2 : 1;
+  if (!w1 && !pl.secret && !pl.puzzles.length && pl.len !== 'long' && !pl.finish) return;
   // eski bitişi kaldır: eklenenler bitişten önce
   L.end = null; PID = n * 10;
   const lb = lib(w), names = fillers(w); let k = n * 7;
@@ -95,6 +102,7 @@ export function addExtras(n, def, b, L) {
   const light = (b2) => { if (L.dark) b2.light(2); };
   b.ground(8).cp(3); light(b);
   for (let j = 0; j < fill; j++) { lb[pick()](b); light(b); }
+  if (w1) { const JK = Object.keys(JUMP1), nj = pl.len === 'short' ? 1 : pl.len === 'long' ? 3 : 2; for (let j = 0; j < nj; j++) { JUMP1[JK[(n + j * 3) % JK.length]](b); b.ground(4).cp(1); light(b); } } // Yeşil Vadi: daha çok zıplama, daha uzun
   if (pl.secret && !chase) { SECRET[pl.secret](b); light(b); }
   if (!chase) for (const p of pl.puzzles) { PUZ[p](b); light(b); }
   if (pl.len === 'long' && !rides) { b.ground(10).heart(5); for (let j = 0; j < 2; j++) { lb[pick()](b); light(b); } }

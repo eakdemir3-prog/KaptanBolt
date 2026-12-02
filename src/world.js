@@ -211,8 +211,9 @@ function terrainRegion(L, xs, xe) {
   // üst hat: basamaklarda yuvarlak dış köşeler
   for (let x = xs + 1; x <= xe; x++) {
     const nh = h(x); if (nh === H) continue;
-    if (nh > H) { s.lineTo(x, H); s.lineTo(x, nh - r); s.quadraticCurveTo(x, nh, x + r, nh); }
-    else { s.lineTo(x - r, H); s.quadraticCurveTo(x, H, x, H - r); s.lineTo(x, nh); }
+    const q = 0.04; // basamaklar köşeli (keskin kenar)
+    if (nh > H) { s.lineTo(x, H); s.lineTo(x, nh - q); s.quadraticCurveTo(x, nh, x + q, nh); }
+    else { s.lineTo(x - q, H); s.quadraticCurveTo(x, H, x, H - q); s.lineTo(x, nh); }
     H = nh;
   }
   const Rr = xe + 1;
@@ -236,19 +237,21 @@ function terrainRegion(L, xs, xe) {
   while (x <= xe) {
     const hh = h(x); let e = x; while (e + 1 <= xe && h(e + 1) === hh) e++;
     const leftOut = x === xs || h(x - 1) < hh, rightOut = e === xe || h(e + 1) < hh;
-    const x0 = x - (leftOut ? 0.1 : 0), x1 = e + 1 + (rightOut ? 0.1 : 0);
+    const eL = x === xs, eR = e === xe, rl = eL ? r : 0.04, rr = eR ? r : 0.04; /* boşluk kenarı yuvarlak, basamak köşeli */
+    const x0 = x - (leftOut ? (eL ? 0.1 : 0.03) : 0), x1 = e + 1 + (rightOut ? (eR ? 0.1 : 0.03) : 0);
     // çimen saçağı: dış köşeleri yuvarlak şerit
     const ls = new THREE.Shape(), top = hh - 0.01, b0 = top - LIP_H;
     ls.moveTo(x0, b0); ls.lineTo(x1, b0);
-    if (rightOut) { ls.lineTo(x1, top - r); ls.quadraticCurveTo(x1, top, x1 - r, top); } else ls.lineTo(x1, top);
-    if (leftOut) { ls.lineTo(x0 + r, top); ls.quadraticCurveTo(x0, top, x0, top - r); } else ls.lineTo(x0, top);
+    if (rightOut) { ls.lineTo(x1, top - rr); ls.quadraticCurveTo(x1, top, x1 - rr, top); } else ls.lineTo(x1, top);
+    if (leftOut) { ls.lineTo(x0 + rl, top); ls.quadraticCurveTo(x0, top, x0, top - rl); } else ls.lineTo(x0, top);
     ls.closePath();
     const lg = new THREE.ShapeGeometry(ls, 8), lp = lg.attributes.position, lu = lg.attributes.uv;
     for (let i = 0; i < lu.count; i++) lu.setXY(i, lp.getX(i) / GROUND_TW, 1 - (top - lp.getY(i)) / LIP_H);
     const lip = new THREE.Mesh(lg, lipM); lip.position.z = front; lip.renderOrder = 1; lip.receiveShadow = true; g.add(lip);
     const w = e - x + 1;
-    const tb = new THREE.Mesh(new RoundedBoxGeometry(w + (leftOut ? 0.2 : 0.02) + (rightOut ? 0.2 : 0.02), 0.3, DEPTH + 0.06, 3, 0.12), M.top);
-    tb.position.set(x + w / 2 + (rightOut ? 0.09 : 0) - (leftOut ? 0.09 : 0), hh - 0.13, 0.03); tb.receiveShadow = true; g.add(tb);
+    const aL = leftOut ? (eL ? 0.2 : 0.06) : 0.02, aR = rightOut ? (eR ? 0.2 : 0.06) : 0.02;
+    const tb = new THREE.Mesh(new RoundedBoxGeometry(w + aL + aR, 0.3, DEPTH + 0.06, 3, eL || eR ? 0.12 : 0.03), M.top);
+    tb.position.set(x + w / 2 + (aR - aL) / 2, hh - 0.13, 0.03); tb.receiveShadow = true; g.add(tb);
     x = e + 1;
   }
   return g;
@@ -661,8 +664,7 @@ export function makeButton() {
 /** Kapı (çizim): yalnızca parmaklık kısmı; tünel ağzında durur, açılınca yukarı tavanın içine kalkar (tavan çizgisinde kesilir) */
 export function makeDoor(h, pillar, lock = false, ceilY = null) {
   const g = new THREE.Group(), gate = new THREE.Group(); g.add(gate);
-  const sp = sprite(lock ? 'kb/gate_lock' : 'kb/gate', h + 0.15, 1.25 / (h + 0.15)); sp.position.set(0.5, -0.05, 0.05);
-  sp.geometry = sp.geometry.clone(); const uv = sp.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * 0.76); // taş başlığı kes
+  const GH = h + 0.1; const sp = sprite('kb/gate_cu', GH, Math.min(948 / 1449, 2.3 / GH)); sp.position.set(0.5, -0.05, 0.05); /* kullanıcının bakır parmaklığı */
   sp.material = sp.material.clone(); if (ceilY !== null) sp.material.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, -1, 0), ceilY)];
   gate.add(sp); g.userData = { gate, sp }; return g;
 }
@@ -776,22 +778,22 @@ export function makeCorridor(t, lock) {
 }
 /** Yeraltı tüneli içi: aydınlık duvar, toprak taban/tavan blokları, tavan sarmaşıkları, taban yolu ve rastgele süsler (her bölümde farklı) */
 export function makeUnderKit(L, u, seed) {
-  mats(); const g = new THREE.Group(), z = DEPTH / 2 - 0.25, tint = kitTint();
+  mats(); const g = new THREE.Group(), z = 0.02, tint = kitTint(); // oyuncu düzleminde: zemin ayağın altında, kayma yok, nesneler önde
   let s = seed >>> 0; const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
   const wallT = texRep('kb/j_wall'), WH = 3.4, WW = WH * 1413 / 512;
   const soil = (SOIL || TL.load('props/ground.webp')).clone(); soil.wrapS = soil.wrapT = THREE.RepeatWrapping; soil.needsUpdate = true;
   const rockM = new THREE.MeshBasicMaterial({ map: soil, color: 0xc8b8b0, toneMapped: false });
   const cell = new THREE.PlaneGeometry(1.02, 1.02);
   const solid = (x, y) => L.solid(x, y), air = (x, y) => !solid(x, y);
-  for (let x = u.x0; x < u.x1; x++) {
-    const top = L.vis[x] ?? L.cols[x];
-    g.add(worldPlane(x, x + 1.01, u.yBot - 3, top - 0.02, wallT, WW, WH, z - 0.35, { color: tint }));
-    for (let y = u.yBot - 3; y < top; y++) if (solid(x, y)) { const m = new THREE.Mesh(cell, rockM); m.position.set(x + 0.5, y + 0.5, z); g.add(m); }
+  for (let x = u.x0 - 3; x < u.x1 + 3; x++) { // kenarlarda 3 sütun taşma: açının gösterdiği kesit boş kalmaz
+    const top = L.vis[x] ?? L.cols[x]; if (top === undefined) continue;
+    if (x >= u.x0 && x < u.x1) g.add(worldPlane(x === u.x0 ? x - 1.5 : x, x === u.x1 - 1 ? x + 2.5 : x + 1.01, u.yBot - 5, top - 0.02, wallT, WW, WH, z - 0.6, { color: tint })); /* uçlar taşar: derinlik açısında boşluk kalmaz */
+    const out = x < u.x0 || x >= u.x1; for (let y = u.yBot - 5; y < (out ? top - 0.3 : Math.min(top - 1, u.yTop + 1)); y++) if (solid(x, y) || out || y < u.yBot - 3) { /* en üst sıra çizilmez: çimin üstüne ince çizgi taşmasın */ const m = new THREE.Mesh(cell, rockM); m.position.set(x + 0.5, y + 0.5, z - 0.01); g.add(m); }
   }
   const ceilT = texRep('kb/j_ceil'), flT = texRep('kb/j_floor');
   for (let y = u.yBot - 2; y < u.yTop + 1; y++) { // yatay koşular: tavan altı (sarmaşık) ve taban üstü (taş yol)
     let a = null; for (let x = u.x0; x <= u.x1; x++) { const c = x < u.x1 && solid(x, y) && air(x, y - 1) && y - 1 >= u.yBot - 1; if (c && a === null) a = x; if (!c && a !== null) { g.add(worldPlane(a, x, y - 0.95, y + 0.1, ceilT, 0.95 * 1502 / 220, 1.05, z + 0.08, { color: tint, depthWrite: false, localV: true })); a = null; } }
-    a = null; for (let x = u.x0; x <= u.x1; x++) { const c = x < u.x1 && solid(x, y - 1) && air(x, y); if (c && a === null) a = x; if (!c && a !== null) { g.add(worldPlane(a, x, y - 0.42, y + 0.06, flT, 0.48 * 1837 / 90, 0.48, z + 0.1, { color: tint, depthWrite: false, localV: true })); a = null; } }
+    a = null; for (let x = u.x0; x <= u.x1; x++) { const c = x < u.x1 && solid(x, y - 1) && air(x, y) && y < (L.vis[x] ?? L.cols[x]) - 0.5; /* yüzeyde taş yol çizgisi çıkmasın */ if (c && a === null) a = x; if (!c && a !== null) { g.add(worldPlane(a, x, y - 0.42, y + 0.06, flT, 0.48 * 1837 / 90, 0.48, z + 0.1, { color: tint, depthWrite: false, localV: true })); a = null; } }
   }
   // süsler: tavandan fener/kök/sarmaşık, duvarda girinti/kiriş, tabanda eğrelti/çiçek/taş
   const glows = [];
@@ -859,7 +861,7 @@ export function makeHillPiece(base, camX, side, w = 1) {
   const nm = w === 1 ? { hill: 'kb/j_cave_in', gate: 'kb/j_gate_layer', mask: 'props/kb/j_gate_mask.png' } : { hill: `kb/t_hin${w}`, gate: `kb/t_hgate${w}`, mask: `props/kb/t_hmask${w}.png` };
   const g = new THREE.Group(), ppu = 130.2, cyP = base + 1.478;
   const mk = (name) => { const m = refPlane(name, 2570, 1101, ppu, { depthTest: false, depthWrite: false, order: 5 }); /* zeminin (çim şeridi dahil) önünde çizilir */ m.position.set(camX + side * (1285 - 935) / ppu, cyP + (420.5 - 290.5) / ppu, ZP); if (side < 0) m.scale.x = -1; g.add(m); return m; };
-  mk(nm.hill); let gate = null;
+  const hm = mk(nm.hill); if (w === 1) { hm.geometry.dispose(); hm.geometry = new THREE.PlaneGeometry(2570 / ppu, 1601 / ppu); hm.position.y += 250 / ppu; } /* Orman tepesi: üstte kubbe hattı */ let gate = null;
   if (side > 0) { // kemerli demir parmaklık: açıklık maskesiyle kırpılır, kalkarken taş kemerin arkasına girer
     gate = mk(nm.gate); gate.position.z = ZP + 0.01; gate.renderOrder = 6;
     const mt = gate.material; mt.depthWrite = false; mt.alphaTest = 0.02;
@@ -875,7 +877,7 @@ export function makeJungleInside(z) {
   const opt = { depthTest: false, depthWrite: false, alphaTest: 0.0 };
   for (let x = z.Xl + LW; x < z.Xr - LW + 0.5; x += BW) { const b = refPlane('kb/j_in_band', 1070, H, ppu, { ...opt, order: -20 }); b.position.set(x + BW / 2, cy, ZP); g.add(b); }
   const l = refPlane('kb/j_in_left', 470, H, ppu, { ...opt, order: -19 }); l.position.set(z.Xl + LW / 2, cy, ZP); g.add(l);
-  const r = refPlane('kb/j_in_left_f', 470, H, ppu, { ...opt, order: -18 }); r.scale.x = -1; r.position.set(z.Xr - LW / 2, cy, ZP); g.add(r);
+  const r = refPlane('kb/j_in_left_f', 470, H, ppu, { ...opt, order: -18 }); r.userData.ref = 'R'; r.scale.x = -1; r.position.set(z.Xr - LW / 2, cy, ZP); g.add(r);
   return g;
 }
 
@@ -910,7 +912,7 @@ export function tunnelKit(n) {
 /** Tünel içi: tekrar eden duvar+zemin bandı (aynalı çift, dikişsiz) ve iki uçta dışarıyı gösteren kemer */
 export function makeArtInside(z, k) {
   if (k === '7r') return makeRefInside(z);
-  const g = new THREE.Group(), ppu = 112.1, H = 1044, cy = z.y + 1.478, BW = 4080 / ppu;
+  const g = new THREE.Group(), ppu = 112.1, H = 1044, cy = z.y + 1.478 - 0.27, BW = 4080 / ppu; /* zemin şeridi Bolt ayağının hizasına */
   z.Xl = z.x0 - 1.76; z.Xr = z.x1 + 1.76;
   const opt = { depthTest: false, depthWrite: false, alphaTest: 0.0 };
   for (let x = z.Xl - 1; x < z.Xr + 1; x += BW) { const b = refPlane(`kb/t_${k}_band`, 4080, H, ppu, { ...opt, order: -20 }); b.position.set(x + BW / 2, cy, ZP); g.add(b); }
@@ -919,7 +921,7 @@ export function makeArtInside(z, k) {
     m.renderOrder = -19; m.position.set(x, yb + AH / 2, ZP);
     TL.load(`props/kb/t_${k}_arch.webp`, (t) => { t.colorSpace = THREE.SRGBColorSpace; m.material.map = t; m.material.visible = true; m.material.needsUpdate = true; m.scale.set(AH * (t.image.width / t.image.height) * (flip ? -1 : 1), AH, 1); });
     g.add(m); };
-  arch(z.x0 + 0.02, false); arch(z.x1 - 0.02, true);
+  arch(z.x0 + 0.02, false); arch(z.x1 - 0.02, true); g.children[g.children.length - 1].userData.ref = 'R';
   return g;
 }
 const HILLS = { 2: { ac: 522, fl: 1025, op: [385, 660, 760], R: 1430 }, 3: { ac: 335, fl: 1000, op: [215, 455, 780], R: 1393 }, 4: { ac: 460, fl: 1035, op: [310, 610, 810], R: 1368 }, 5: { ac: 435, fl: 1030, op: [285, 585, 780], R: 1390 }, 7: { ac: 370, fl: 1040, op: [225, 515, 700], R: 1427 } };
@@ -964,6 +966,6 @@ function makeRefInside(z) {
   const opt = { depthTest: false, depthWrite: false };
   for (let x = z.Xl + LW - 0.05; x < z.Xr - LW + 0.05; x += BW) { const b = refPlane('kb/t_bin_band', 830, H, ppu, { ...opt, order: -20 }); b.position.set(x + BW / 2, cy, ZP); g.add(b); }
   const l = refPlane('kb/t_bin_left', 905, H, ppu, { ...opt, order: -19 }); l.position.set(z.Xl + LW / 2, cy, ZP); g.add(l);
-  const r = refPlane('kb/t_bin_left', 905, H, ppu, { ...opt, order: -18 }); r.scale.x = -1; r.position.set(z.Xr - LW / 2, cy, ZP); g.add(r);
+  const r = refPlane('kb/t_bin_left', 905, H, ppu, { ...opt, order: -18 }); r.userData.ref = 'R'; r.scale.x = -1; r.position.set(z.Xr - LW / 2, cy, ZP); g.add(r);
   return g;
 }

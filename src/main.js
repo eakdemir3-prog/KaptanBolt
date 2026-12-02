@@ -191,7 +191,8 @@ function loadLevel(n) {
     ents.enemies.push({ emats, hole, holes, bump, hi: 0, hs: 'out', ht: Math.random() * 2, clip, ball, look, face: SPEC[look]?.face || 0, walker: makeWalker(em, look), type: e.type, x0: e.x0, x1: e.x1, x: e.x, y: e.t, vx: e.type === 'kirpi' ? -0.75 : -1.05, w: e.type === 'kirpi' ? 1.1 : 1.05, h: SPEC[look]?.h || (e.type === 'kirpi' ? 0.95 : 0.8), m: holder, alive: true, squash: 0, ph: Math.random() * 6 });
   }
   for (const c of L.cages) {
-    const g = add(makeCage2D()); g.position.set(c.x, c.y, 0);
+    const pl = L.plats.find((q) => c.x > q.x - 0.5 && c.x < q.x + q.w + 0.5 && Math.abs(c.y - (q.y + 1)) < 0.3); // yüzen ada: kafes adanın ortasına, taşmasın
+    if (pl) { c.x = pl.x + pl.w / 2; } const g = add(makeCage2D()); g.position.set(c.x, c.y, 0); if (pl) g.scale.setScalar(Math.min(1, (pl.w + 0.2) / 2.25));
     const a = cloneM(THEME.animal?.[c.animal] || c.animal); a.position.set(0, 0.3, -0.02); a.scale.multiplyScalar(0.8); g.add(a);
     ents.cages.push({ x: c.x, y: c.y, kind: c.animal, m: g, animal: a, open: false, t: 0 });
   }
@@ -200,7 +201,7 @@ function loadLevel(n) {
   for (const z of L.belts) { const m = add(makeBelt(z.x1 - z.x0, z.dir)); m.position.set(z.x0, z.y, 0); }
   G.ride = null; ents.rides = []; G.key = false; G.chest = false; G.opened = new Set(); G.laserOff = {}; G.pz = {};
   ents.unders = L.unders.map((u) => { const k = add(makeUnderKit(L, u, G.n * 977 + u.x0)); return { ...u, a: 0, glows: k.userData.glows }; }); REVEAL.p.set(0, 0, 0, 0);
-  for (const u of L.unders) if (!L.iceb.has(`${u.enter},${u.yTop - 2}`)) { const c = add(makeSprite(`kb/crack${THEME.n >= 7 ? 7 : THEME.n}`, 0.55, 1)); c.material = c.material.clone(); c.material.transparent = true; c.material.opacity = 0.35; c.position.set(u.enter + 0.45, u.yTop - 1.9, DEPTH / 2 + 0.03); } // ince ipucu: küçük soluk çatlak
+  for (const u of L.unders) if (!L.iceb.has(`${u.enter},${u.yTop - 2}`)) { const c = add(makeSprite(`kb/crack${THEME.n >= 7 ? 7 : THEME.n}`, 0.55, 1)); c.material = c.material.clone(); c.material.transparent = true; c.material.opacity = 0.35; c.position.set(u.enter + 0.45, u.yTop - 1.9, DEPTH / 2 + 0.03); const eu = ents.unders.find((q) => q.x0 === u.x0); if (eu) eu.crack = c; } // ince ipucu: küçük soluk çatlak
   ents.corr = []; if (G.zone) setZoneLook(null); G.zone = null; G.warp = null; $('flash').style.opacity = '0';
   if ([1, 2, 3, 4, 5, 7].includes(THEME.n)) { ents.mouths = []; for (const c of L.cliffs) { // orman: onaylı referanslardan tek parça tepe + kemer (giriş: tepe sağda; çıkış: aynası)
       c.camIn = c.x0 - 3.51; c.camOut = c.x1 + 3.51; const m = add(makeHillPiece(c.y, c.camIn, 1, THEME.n)); const out = c.finish ? null : add(makeHillPiece(c.y, c.camOut, -1, THEME.n));
@@ -284,7 +285,9 @@ function fallDeath() {
   if (G.state !== 'play') return;
   G.hearts--; sfx.hurt(); vibrate(80); updateHud();
   if (G.hearts <= 0) return lose();
-  player.x = G.cp.x; player.y = G.cp.y + 0.2; player.vx = player.vy = 0; G.inv = 1.4; camSnap = true; G.ride = null; rideReset(L);
+  let rx = G.cp.x, ry = G.cp.y; // güvenli dönüş: kontrol noktasının altında zemin yoksa (sal/köprü üstü) soldaki ilk sağlam zemine
+  if (!L.solid(Math.floor(rx), Math.floor(ry - 0.5))) { let x = Math.floor(rx); while (x > 1 && !((L.cols[x] || 0) > 0 && (L.cols[x - 1] || 0) === L.cols[x])) x--; rx = x + 0.5; ry = L.cols[x] || ry; G.cp = { x: rx, y: ry }; }
+  player.x = rx; player.y = ry + 0.2; player.vx = player.vy = 0; G.inv = 1.4; camSnap = true; G.ride = null; rideReset(L);
 }
 const dustGeo = new THREE.SphereGeometry(0.12, 8, 6); dustGeo.userData.shared = true; const _d0 = 0, dustMat = new THREE.MeshBasicMaterial({ color: 0xf3ead2, transparent: true, opacity: 0.8 });
 function dust(x, y, n) { for (let i = 0; i < n; i++) { const m = add(new THREE.Mesh(dustGeo, dustMat)); m.position.set(x + (Math.random() - 0.5) * 0.5, y + 0.08, 0.4 + Math.random() * 0.3); ents.parts.push({ m, v: new THREE.Vector3((Math.random() - 0.5) * 3.5, 0.6 + Math.random() * 1.2, 0), t: 0, dust: true }); } }
@@ -370,7 +373,7 @@ function updateSecrets(dt) {
   const p = player;
   let inU = null; // yeraltı geçidi: Bolt içerdeyse toprak yalnızca çevresinde açılır
   for (const u of ents.unders) { const vis = L.vis[Math.floor(p.x)] ?? L.cols[Math.floor(p.x)]; if (p.x > u.x0 - 0.3 && p.x < u.x1 + 0.3 && p.y < vis - 0.25 && p.y > u.yBot - 1) inU = u; }
-  for (const u of ents.unders) { u.a += ((u === inU ? 1 : 0) - u.a) * Math.min(1, dt * 5); if (u === inU && !u.found) { u.found = true; sfx.checkpoint(); toast('🤫 Gizli geçit buldun!'); } }
+  for (const u of ents.unders) { u.a += ((u === inU ? 1 : 0) - u.a) * Math.min(1, dt * 5); if (u.crack) u.crack.visible = u.a < 0.2; if (u === inU && !u.found) { u.found = true; sfx.checkpoint(); toast('🤫 Gizli geçit buldun!'); } }
   const ua = ents.unders.reduce((m, u) => (u.a > m.a ? u : m), { a: 0 });
   if (ua.a > 0.01) { REVEAL.p.set(p.x, p.y + 0.7, 60, ua.a); REVEAL.r.set(ua.x0 - 0.02, ua.x1 + 0.02, ua.yBot - 4, ua.yTop - 0.05); } else REVEAL.p.w = 0; // girince tünelin tamamı görünür
   for (const u of ents.unders) for (const gl of u.glows || []) gl.material.opacity = 0.42 + Math.sin(G.t * 9 + gl.userData.flick) * 0.06 + Math.sin(G.t * 23 + gl.userData.flick) * 0.04;
@@ -542,11 +545,36 @@ function updateEnemies(dt) {
       e.throwT = (e.throwT ?? 1.5 + e.ph * 0.3) - dt;
       if (e.throwT <= 0 && Math.abs(p.x - e.x) < 9 && Math.abs(p.y - e.y) < 4) { e.throwT = 2.8; lob(e.x + Math.sign(p.x - e.x) * 0.5, e.y + 1.3, p.x, 'w4/snowball', 1); sfx.shot(); }
     }
+    if (THEME.n === 1 && e.look === 'bocek' && e.ball) { // zırhlı böcek: top olunca yuvarlanır, duvara/kenara çarpınca durur, bir süre sonra açılır
+      const B = e.ball; e.m.children[0].scale.set(1.12, 0.62, 1.12);
+      if (B.roll) { const nx2 = e.x + B.dir * 7.5 * dt, fr = nx2 + B.dir * e.w / 2;
+        if (L.solid(Math.floor(fr), Math.floor(e.y + 0.3)) || !groundUnder(fr, e.y)) { B.roll = false; B.t = 3.2; sfx.bump(); shake = Math.max(shake, 0.12); burst(e.x + B.dir * 0.4, e.y + 0.4, 0xd0702a, 8); }
+        else { e.x = nx2; e.m.children[0].rotation.z -= B.dir * dt * 14; if (Math.random() < 0.3) dust(e.x, e.y + 0.05, 1);
+          for (const o of ents.enemies) if (o !== e && o.alive && !o.hidden && Math.abs(o.x - e.x) < (o.w + e.w) / 2 && Math.abs(o.y - e.y) < 1) { killEnemy(o, true); sfx.stomp(); burst(o.x, o.y + 0.5, 0xffa040, 12); dropCoins(o.x, o.y + 0.6, 1); } } }
+      else { B.t -= dt; if (B.t < 0.6) e.m.children[0].position.x = Math.sin(G.t * 50) * 0.04; if (B.t <= 0) { e.ball = null; e.m.children[0].scale.set(1, 1, 1); e.m.children[0].rotation.z = 0; e.m.children[0].position.x = 0; } }
+      e.m.position.set(e.x, e.y, 0);
+    }
+    if (THEME.n === 1 && e.look === 'kirpi' && G.state === 'play') { // kirpi: yaklaşınca kabarır (üstüne basılmaz), aralıklarla iki yana diken atar
+      const dxp = Math.abs(p.x - e.x); e.puffCd = Math.max(0, (e.puffCd || 0) - dt);
+      if (!(e.puff > 0) && !e.puffCd && dxp < 2.6 && Math.abs(p.y - e.y) < 2.5 && !(e.curled > 0)) { e.puff = 1.3; sfx.bump(); }
+      if (e.puff > 0) { e.puff -= dt; if (e.puff <= 0) e.puffCd = 1.6; }
+      const k = e.puff > 0 ? 1.32 + Math.sin(G.t * 30) * 0.03 : 1; const c0 = e.m.children[0]; c0.scale.x += (k - c0.scale.x) * Math.min(1, dt * 14); c0.scale.y = c0.scale.z = c0.scale.x;
+      e.spT = (e.spT ?? 2 + e.ph) - dt;
+      if (e.spT <= 0 && dxp < 9 && Math.abs(p.y - e.y) < 3 && !(e.curled > 0)) { e.spT = 3.2; for (const d of [-1, 1]) spikeShot(e.x + d * 0.4, e.y + 0.45, d); sfx.shot(); }
+    }
     const ey = e.y + (e.yo || 0);
     if (G.state !== 'play' || Math.abs(p.x - e.x) > (P.PW + e.w) / 2 - 0.08 || Math.min(p.y, p.prevY ?? p.y) > ey + e.h || p.y + P.PH < ey + 0.1) continue;
     // ezme: önceki adımda ayaklar böceğin üst çizgisinde/üstündeyken bu adımda aşağı doğru geçtiyse
     const topY = ey + e.h, stomp = p.vy < 0 && (p.prevY ?? p.y) >= topY - 0.12 && p.y < (p.prevY ?? p.y);
     if (stomp && SHELL.has(e.look) && !(e.curled > 0)) { p.vy = P.STOMP; p.noCut = true; sfx.bump(); continue; } // kabuk sert: üstünden sekersin
+    if (THEME.n === 1 && e.look === 'kirpi' && e.puff > 0) { if (stomp) { p.vy = P.STOMP; p.noCut = true; } hurt(e.x); continue; } // kabarık kirpi: dikenli, basılmaz
+    if (THEME.n === 1 && e.look === 'kirpi' && stomp && !(e.curled > 0)) { killEnemy(e, false); p.vy = input.jump ? P.STOMP_HOLD : P.STOMP; p.noCut = true; sfx.stomp(); vibrate(30); burst(e.x, ey + 0.5, 0xffa040, 10); dropCoins(e.x, ey + 0.6, 2); continue; } // sönükken basılır
+    if (THEME.n === 1 && e.look === 'bocek' && !(e.curled > 0)) { // zırhlı böcek: 1. basış top yapar ve yuvarlar, 2. basış öldürür
+      if (stomp && !e.ball) { e.ball = { roll: true, dir: p.x < e.x ? 1 : -1, t: 0 }; p.vy = P.STOMP; p.noCut = true; sfx.bump(); vibrate(25); burst(e.x, ey + 0.5, 0xd0702a, 10); if (!G.ballTip) { G.ballTip = true; toast('🐞 Böcek top oldu! Durunca bir daha bas'); } continue; }
+      if (stomp && e.ball) { killEnemy(e, false); p.vy = input.jump ? P.STOMP_HOLD : P.STOMP; p.noCut = true; sfx.stomp(); vibrate(30); burst(e.x, ey + 0.5, 0xffa040, 10); dropCoins(e.x, ey + 0.6, 3); continue; }
+      if (e.ball && !e.ball.roll) continue; // duran top: yandan dokununca zarar vermez
+      hurt(e.x); continue;
+    }
     if (stomp && (e.type === 'bocek' || e.curled > 0)) { killEnemy(e, false); p.vy = input.jump ? P.STOMP_HOLD : P.STOMP; p.noCut = true; sfx.stomp(); vibrate(30); burst(e.x, ey + 0.5, 0xffa040, 10); dropCoins(e.x, ey + 0.6, 2); }
     else if (!(e.curled > 0)) hurt(e.x);
   }
@@ -793,6 +821,15 @@ function nextStep(b) {
   else if (k === 'tired') { go('tired'); b.winHits = 0; b.tiredMax = b.rage ? 1.7 : 2.2; toast('⚡ Şimdi ateş et!'); }
 }
 /** Tek mermi: hedefe yay çizerek atılır, düşeceği yer yeşil/mavi işaretle gösterilir (spor topu güncellemesini kullanır) */
+const spikeGeo = new THREE.ConeGeometry(0.09, 0.42, 8); spikeGeo.rotateZ(-Math.PI / 2); spikeGeo.userData.shared = true;
+const spikeMat = new THREE.MeshStandardMaterial({ color: 0x5a3418, roughness: 0.7 });
+function spikeShot(x, y, dir) { const m = add(new THREE.Mesh(spikeGeo, spikeMat)); m.scale.x = dir; m.position.set(x, y, 0.3); toActor(m); (ents.spikes || (ents.spikes = [])).push({ m, x, y, vx: dir * 6.5, t: 0 }); }
+function updateSpikes(dt) {
+  const a = ents.spikes || []; for (let i = a.length - 1; i >= 0; i--) { const s = a[i]; s.t += dt; s.x += s.vx * dt; s.m.position.x = s.x;
+    let gone = s.t > 1.1 || L.solid(Math.floor(s.x), Math.floor(s.y));
+    const p = player; if (!gone && G.state === 'play' && Math.abs(p.x - s.x) < P.PW / 2 + 0.15 && s.y > p.y - 0.05 && s.y < p.y + P.PH) { hurt(s.x); gone = true; }
+    if (gone) { levelRoot.remove(s.m); a.splice(i, 1); } }
+}
 function lob(fromX, fromY, tx, img, n = 1) {
   const gy = (L.cols[Math.floor(tx)] || 2) + 0.25, T = 1.0, vx = (tx - fromX) / T, vy = ((gy - fromY) + 0.5 * 16 * T * T) / T;
   const m = add(makeSprite(img, 0.55, 256 / 121)); m.geometry = m.geometry.clone(); m.geometry.translate(0, -0.27, 0); toActor(m);
@@ -1046,6 +1083,15 @@ function updateParts(dt) {
   }
 }
 
+/** Tünel çizimleri ZP düzleminde (oyuncudan 1.26 önde). Kamera kaydıkça z=0 ile aynı ekran hızında gitmeleri için
+ *  konumları kameraya göre düzeltilir (paralaks kilidi): x = x0 + (kamX − refX)·k, k = 1.26/kameraZ. Referans: sol/sağ kemerin kamera sınırı */
+function lockAllZones() { if (G.zone) for (const zq of ents.zones || []) if (zq.z === G.zone && zq.z.Xl !== undefined) lockZoneArt(zq); } // tünel çizimi oyuncu düzlemiyle aynı hızda kayar
+function lockZoneArt(zq) {
+  const z = zq.z, cz = camera.position.z, k = 1.26 / cz, hw = Math.tan((camera.fov * Math.PI) / 360) * (cz - 1.26) * camera.aspect;
+  const cL = z.Xl + hw, cR = Math.max(cL, z.Xr - hw), cY = z.y + 1.7;
+  for (const m of zq.k.children) { if (!m.userData.p0) m.userData.p0 = m.position.clone(); const ref = m.userData.ref === 'R' ? cR : cL;
+    m.position.x = m.userData.p0.x + (camera.position.x - ref) * k; m.position.y = m.userData.p0.y + (camera.position.y - cY) * k; }
+}
 // ---------- Kamera ----------
 const cam = { x: 0, y: 0, look: 0, dirT: 0, dir: 1 }; let camSnap = true, camBase = 2, shake = 0;
 function updateCamera(dt) {
@@ -1060,7 +1106,7 @@ function updateCamera(dt) {
       if (c.R !== undefined && p.x < c.x0 + 0.5) CX1 = Math.min(CX1, c.R - halfW); if (c.Lx !== undefined && !c.finish && p.x > c.x1 - 0.5) CX0 = Math.max(CX0, c.Lx + halfW); } }
   if (G.zone && G.zone.Xl !== undefined) { const hw = Math.tan((camera.fov * Math.PI) / 360) * (camera.position.z - 1.26) * camera.aspect; CX0 = G.zone.Xl + hw; CX1 = Math.max(CX0, G.zone.Xr - hw); } // tünel: ekran iki kemerin dış kenarında biter
   let tx = Math.max(CX0, Math.min(CX1, p.x + cam.look));
-  const b = ents.boss; if (b && b.wallsUp) tx = (b.x0 + b.x1) / 2; // boss savaşında arena sabit
+  const b = ents.boss; if (b && b.wallsUp) { const hw = Math.tan((camera.fov * Math.PI) / 360) * 13.5 * camera.aspect - 1.2, mid = (b.x0 + b.x1) / 2, span = Math.max(0, (b.x1 - b.x0) / 2 + 1 - hw); tx = Math.max(mid - span, Math.min(mid + span, p.x)); } // boss arenası: ekrana sığmazsa Bolt'u takip eder
   // dikey: yerdeyken basılan yüksekliğe oturur; havada yalnızca çok yükselince/düşünce takip eder
   if (p.ground || p.y < camBase - 1.2 || p.y > camBase + 1.6) camBase += (p.y - (p.ground ? 0 : 1.2) - camBase) * Math.min(1, dt * (p.ground ? 3 : 2.2));
   const ty = camBase + 1.6;
@@ -1206,7 +1252,7 @@ function frame() {
     if (G.state === 'play' && !updateWarp(dt)) updatePlayer(dt);
     else if (G.state === 'win') G.end += dt;
     if (DEV.on) { const sh = DEV.show; DEV.on = sh; updateDev(); DEV.on = true; if (!sh && DEV.g) { scene.remove(DEV.g); DEV.g = null; } }
-    updateGun(dt); updateEnemies(dt); updateSballs(dt); updateBoss(dt); bossBar(ents.boss, dt); updateShip(dt); updateItems(dt); updateSecrets(dt); updateParts(dt); updateCamera(dt);
+    updateGun(dt); updateEnemies(dt); updateSpikes(dt); updateSballs(dt); updateBoss(dt); bossBar(ents.boss, dt); updateShip(dt); updateItems(dt); updateSecrets(dt); updateParts(dt); updateCamera(dt); lockAllZones();
     anim.update(dt);
   } else if (G.state === 'menu') { menuCam(dt); }
   renderer.clear();
