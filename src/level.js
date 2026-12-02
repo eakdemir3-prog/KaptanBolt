@@ -131,7 +131,7 @@ export function buildLevel(n) {
     /** Mağara ağzı (Mario borusu gibi): yol yüksek bir tepede biter; kemerden girince flaşla ayrı bir tünel alanına geçilir.
      *  lock: kilit kimliği (düğme/anahtar açar), fn: tünel içi içerik, finish: tünelin sonu bölüm bitişi */
     cave(lock, fn, finish = false) {
-      b.at = b.x; const base = b.h, x0 = b.x, W = ({ 2: 12, 3: 14, 4: 12, 5: 12, 7: 14 })[Math.ceil(n / 20)] || 8, zid = L.zones.length + L.zq.length;
+      b.at = b.x; const base = b.h, x0 = b.x, W = 8, zid = L.zones.length + L.zq.length;
       for (let i = 0; i < W; i++) { if (Math.ceil(n / 20) !== 6) L.vis[b.x] = base; L.cols[b.x++] = base + 12; } // kristal: kayalık duvar görünür // tepe çizimle görünür; arkadaki duvar görünmez
       const back = { x: x0 + W + 1.1, y: base }; // çıkış kemerinin açıklığı
       L.cliffs.push({ x0, x1: x0 + W, y: base, lock, zid, finish });

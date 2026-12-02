@@ -202,10 +202,10 @@ function loadLevel(n) {
   ents.unders = L.unders.map((u) => { const k = add(makeUnderKit(L, u, G.n * 977 + u.x0)); return { ...u, a: 0, glows: k.userData.glows }; }); REVEAL.p.set(0, 0, 0, 0);
   for (const u of L.unders) if (!L.iceb.has(`${u.enter},${u.yTop - 2}`)) { const c = add(makeSprite(`kb/crack${THEME.n >= 7 ? 7 : THEME.n}`, 0.55, 1)); c.material = c.material.clone(); c.material.transparent = true; c.material.opacity = 0.35; c.position.set(u.enter + 0.45, u.yTop - 1.9, DEPTH / 2 + 0.03); } // ince ipucu: küçük soluk çatlak
   ents.corr = []; if (G.zone) setZoneLook(null); G.zone = null; G.warp = null; $('flash').style.opacity = '0';
-  if (THEME.n === 1) { ents.mouths = []; for (const c of L.cliffs) { // orman: onaylı referanslardan tek parça tepe + kemer (giriş: tepe sağda; çıkış: aynası)
-      c.camIn = c.x0 - 3.51; c.camOut = c.x1 + 3.51; const m = add(makeHillPiece(c.y, c.camIn, 1)); const out = c.finish ? null : add(makeHillPiece(c.y, c.camOut, -1));
+  if ([1, 2, 3, 4, 5, 7].includes(THEME.n)) { ents.mouths = []; for (const c of L.cliffs) { // orman: onaylı referanslardan tek parça tepe + kemer (giriş: tepe sağda; çıkış: aynası)
+      c.camIn = c.x0 - 3.51; c.camOut = c.x1 + 3.51; const m = add(makeHillPiece(c.y, c.camIn, 1, THEME.n)); const out = c.finish ? null : add(makeHillPiece(c.y, c.camOut, -1, THEME.n));
       if (c.lock) m.userData.setLocked(true); const q = { c, hill: m, rise: -1, out }; q.m = { userData: { unlock: () => { q.rise = 0; } } }; ents.mouths.push(q); } }
-  else if ([2, 3, 4, 5, 6, 7].includes(THEME.n)) { ents.mouths = []; for (const c of L.cliffs) { // dünya dağı: giriş tepesi + aynası, iki eteğinde kemer (kristal: asansör/portal/kuyu)
+  else if (THEME.n === 6) { ents.mouths = []; for (const c of L.cliffs) { // dünya dağı: giriş tepesi + aynası, iki eteğinde kemer (kristal: asansör/portal/kuyu)
       const m = add(THEME.n === 6 ? makeCrystalGate(c, tunnelKit(G.n), c.lock) : makeArtHill(c, THEME.n, c.lock)); if (c.lock) m.userData.setLocked(true); const q = { c, hill: m, rise: -1, out: null, full: true }; q.m = { userData: { unlock: () => { q.rise = 0; } } }; ents.mouths.push(q); } }
   else ents.mouths = L.cliffs.map((c) => { const jg = false;
     // Orman: giriş tepesinin düz sağ kenarı = yolun sonu (kamera ötesini göstermez); çıkış tepesi ayrı bir yerden başlıyormuş gibi (sol kenar = kamera sınırı)
@@ -1236,7 +1236,7 @@ function autopilot() {
   autoHold -= 1 / 60; if (autoHold <= 0 && p.vy < 6) input.jump = false;
 }
 
-window.KB2 = { REVEAL, tpTest(v, t) { const e = { x: L.end.x, y: L.end.y }; if (!window.__fx || window.__fx.kind !== v) { window.__fx = makeTeleport(v, levelRoot, e.x, e.y); bolt.position.set(e.x, e.y, 0); bolt.scale.setScalar(BOLT_S); bolt.visible = true; bolt.rotation.set(0, 0.8, 0); } const fx = window.__fx; while (fx.t < t) { updateTeleport(fx, bolt, BOLT_S, 1 / 60, spark); updateParts(1 / 60); } }, get anim() { return anim; }, G, input, ents, get L() { return L; }, get player() { return player; }, load: loadLevel, save, tp: (x) => { player.x = x; player.y = L.cols[Math.floor(x)] + 0.05; player.vx = player.vy = 0; camSnap = true; } };
+window.KB2 = { REVEAL, cam: camera, tpTest(v, t) { const e = { x: L.end.x, y: L.end.y }; if (!window.__fx || window.__fx.kind !== v) { window.__fx = makeTeleport(v, levelRoot, e.x, e.y); bolt.position.set(e.x, e.y, 0); bolt.scale.setScalar(BOLT_S); bolt.visible = true; bolt.rotation.set(0, 0.8, 0); } const fx = window.__fx; while (fx.t < t) { updateTeleport(fx, bolt, BOLT_S, 1 / 60, spark); updateParts(1 / 60); } }, get anim() { return anim; }, G, input, ents, get L() { return L; }, get player() { return player; }, load: loadLevel, save, tp: (x) => { player.x = x; player.y = L.cols[Math.floor(x)] + 0.05; player.vx = player.vy = 0; camSnap = true; } };
 
 (async function boot() {
   bindControls();

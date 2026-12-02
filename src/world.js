@@ -855,14 +855,15 @@ function refPlane(name, wpx, hpx, ppu, opts = {}) {
   if (opts.order !== undefined) m.renderOrder = opts.order; return m;
 }
 /** Tepe + kemer (dış). side 1: giriş (tepe sağda), -1: çıkış (aynalı, tepe solda). camX: kamera bu noktaya kilitliyken görüntü referansla birebir. */
-export function makeHillPiece(base, camX, side) {
+export function makeHillPiece(base, camX, side, w = 1) {
+  const nm = w === 1 ? { hill: 'kb/j_cave_in', gate: 'kb/j_gate_layer', mask: 'props/kb/j_gate_mask.png' } : { hill: `kb/t_hin${w}`, gate: `kb/t_hgate${w}`, mask: `props/kb/t_hmask${w}.png` };
   const g = new THREE.Group(), ppu = 130.2, cyP = base + 1.478;
   const mk = (name) => { const m = refPlane(name, 2570, 1101, ppu, { depthTest: false, depthWrite: false, order: 5 }); /* zeminin (çim şeridi dahil) önünde çizilir */ m.position.set(camX + side * (1285 - 935) / ppu, cyP + (420.5 - 290.5) / ppu, ZP); if (side < 0) m.scale.x = -1; g.add(m); return m; };
-  mk('kb/j_cave_in'); let gate = null;
+  mk(nm.hill); let gate = null;
   if (side > 0) { // kemerli demir parmaklık: açıklık maskesiyle kırpılır, kalkarken taş kemerin arkasına girer
-    gate = mk('kb/j_gate_layer'); gate.position.z = ZP + 0.01; gate.renderOrder = 6;
+    gate = mk(nm.gate); gate.position.z = ZP + 0.01; gate.renderOrder = 6;
     const mt = gate.material; mt.depthWrite = false; mt.alphaTest = 0.02;
-    const am = TL.load('props/kb/j_gate_mask.png'); mt.alphaMap = am; mt.map.wrapS = mt.map.wrapT = THREE.ClampToEdgeWrapping; mt.needsUpdate = true; gate.visible = false; }
+    const am = TL.load(nm.mask); mt.alphaMap = am; mt.map.wrapS = mt.map.wrapT = THREE.ClampToEdgeWrapping; mt.needsUpdate = true; gate.visible = false; }
   g.userData.setLocked = (v) => { if (gate) { gate.visible = v; gate.material.map.offset.y = 0; } };
   g.userData.raise = (k) => { if (!gate) return; gate.material.map.offset.y = -0.4 * k; gate.visible = k < 1; }; // 0 → kapalı, 1 → tamamen yukarıda
   return g;
@@ -903,10 +904,12 @@ export function tunnelKit(n) {
   if (w === 1) return [12, 16].includes(i) ? 'ok' : [14, 17].includes(i) ? 'on' : null;
   if (w === 6) return { 6: 'k1', 14: 'k1', 9: 'k2', 17: 'k2', 12: 'k3', 16: 'k3' }[i] || 'k1'; // kristal: asansör / portal / kuyu
   if (w > 7) return 'zone';
+  if (w === 7) return '7r'; // Gökyüzü Kalesi: kullanıcının onayladığı referanstan (giriş + aynası çıkış)
   return [6, 12, 16].includes(i) ? `${w}a` : `${w}b`;
 }
 /** Tünel içi: tekrar eden duvar+zemin bandı (aynalı çift, dikişsiz) ve iki uçta dışarıyı gösteren kemer */
 export function makeArtInside(z, k) {
+  if (k === '7r') return makeRefInside(z);
   const g = new THREE.Group(), ppu = 112.1, H = 1044, cy = z.y + 1.478, BW = 4080 / ppu;
   z.Xl = z.x0 - 1.76; z.Xr = z.x1 + 1.76;
   const opt = { depthTest: false, depthWrite: false, alphaTest: 0.0 };
@@ -950,5 +953,17 @@ export function makeCrystalGate(c, k, lock) {
   g.userData.setLocked = (v) => { if (gate) { gate.visible = v; gate.position.y = gy; gate.material.opacity = 1; } };
   g.userData.raise = (q) => { if (!gate) return; gate.position.y = gy + q * gh * 0.9; gate.material.opacity = 1 - q * q; gate.visible = q < 1; };
   g.userData.portal = k === 'k2' ? a : null;
+  return g;
+}
+
+/** Referans ekran görüntüsünden tünel içi (ekran ölçeği ppu 130.2; zemin y=612.6 px). Sol kemer parçası + band; sağ = aynası.
+ *  Kemer açıklığının ortası (px 523) giriş/çıkış noktasının 0.35 içine gelir; kamera sınırı buna göre */
+function makeRefInside(z) {
+  const g = new THREE.Group(), ppu = 130.2, LW = 905 / ppu, BW = 830 / ppu, H = 1081, cy = z.y + (612.6 - 420.5) / ppu;
+  z.Xl = z.x0 + 0.35 - 523 / ppu; z.Xr = z.x1 - 0.35 + 523 / ppu;
+  const opt = { depthTest: false, depthWrite: false };
+  for (let x = z.Xl + LW - 0.05; x < z.Xr - LW + 0.05; x += BW) { const b = refPlane('kb/t_bin_band', 830, H, ppu, { ...opt, order: -20 }); b.position.set(x + BW / 2, cy, ZP); g.add(b); }
+  const l = refPlane('kb/t_bin_left', 905, H, ppu, { ...opt, order: -19 }); l.position.set(z.Xl + LW / 2, cy, ZP); g.add(l);
+  const r = refPlane('kb/t_bin_left', 905, H, ppu, { ...opt, order: -18 }); r.scale.x = -1; r.position.set(z.Xr - LW / 2, cy, ZP); g.add(r);
   return g;
 }
