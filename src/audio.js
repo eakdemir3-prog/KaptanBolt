@@ -18,6 +18,8 @@ function noise(dur, vol = 0.4) {
   const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; g.gain.value = vol; s.connect(g); g.connect(master); s.start();
 }
 export const sfx = {
+  cave: () => { tone(180, 90, 0.9, 'sine', 0.22); tone(120, 70, 1.2, 'triangle', 0.12, 0.15); tone(1500, 900, 0.12, 'sine', 0.12, 0.5); tone(1500, 900, 0.1, 'sine', 0.06, 0.75); }, // yankılı mağara + damla
+  drip: () => { tone(1700, 800, 0.1, 'sine', 0.1); tone(1700, 800, 0.08, 'sine', 0.04, 0.18); },
   shot: () => { tone(900, 220, 0.12, 'square', 0.22); tone(1800, 600, 0.08, 'sine', 0.18); noise(0.05, 0.12); },
   empty: () => { tone(260, 180, 0.07, 'triangle', 0.22); tone(220, 150, 0.07, 'triangle', 0.18, 0.08); },
   jump: () => tone(320, 720, 0.16, 'square', 0.25),

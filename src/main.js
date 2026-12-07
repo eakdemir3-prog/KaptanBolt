@@ -7,7 +7,7 @@ import { makeRobot, SKINS } from './game/robot.js';
 import { buildLevel, updateRafts } from './level.js';
 import { LEVELS } from './levels.js';
 import { rideBoard, rideStep, rideReset, P, stepPlayer, moveX, newPlayer, coinHit, applyFields } from './physics.js';
-import { THEME, THEMES, applyTheme, makeSpore, makeCrumble, makeQuicksand, makeStorm, makeIce, makeIcicle, makeBelt, makeLaser, buildWorld, backdrop, seed, makeCoin, makeSpring, makePost, setPost, makeBeam, makePortal, makeCage2D, makeSprite, ASPECT, makeBridge, makeRaft, makeRail, makeThorns, makeTunnel, makeUnder, makeUnderKit, makeCorridor, makeCaveMouth, makeZone, makeHillPiece, makeMound, makeJungleInside, tunnelKit, makeArtInside, makeArtHill, makeCrystalGate, REVEAL, DEPTH, makeCrackBlock, makeChest, makeButton, makeDoor, makeLever, makeKey, makeStone, makeOrderSign, textTex } from './world.js';
+import { THEME, THEMES, applyTheme, makeSpore, makeCrumble, makeQuicksand, makeStorm, makeIce, makeIcicle, makeBelt, makeLaser, buildWorld, backdrop, seed, makeCoin, makeSpring, makePost, setPost, makeBeam, makePortal, makeCage2D, makeSprite, ASPECT, makeBridge, makeRaft, makeRail, makeThorns, makeTunnel, makeUnder, makeUnderKit, makeCorridor, makeCaveMouth, makeZone, makeHillPiece, makeMound, makeJungleInside, tunnelKit, makeArtInside, makeArtHill, makeCrystalGate, animUnder, glowSprite, makeBarrier, REVEAL, DEPTH, makeCrackBlock, makeChest, makeButton, makeDoor, makeLever, makeKey, makeStone, makeOrderSign, textTex } from './world.js';
 import { hasChest } from './extras.js';
 import { sfx, unlockAudio } from './audio.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
@@ -151,7 +151,7 @@ const store = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save))
 // ---------- Oyun durumu ----------
 const G = { t: 0, state: 'load', n: 1, coins: 0, coinsTotal: 0, cages: 0, hearts: 3, cp: null, inv: 0, star: false, won: false, end: 0 };
 let L = null, player = null, levelRoot = null;
-const ents = { lasers: [], lights: [], chase: null, icicles: [], iceb: [], crumbles: [], storms: [], spores: [], sballs: [], shots: [], glove: null, coins: [], enemies: [], cages: [], springs: [], posts: [], parts: [], crates: [], hearts: [], rafts: [], signs: [], star: null, end: null, boss: null, ship: null, flying: [] };
+const ents = { lasers: [], lights: [], chase: null, icicles: [], iceb: [], crumbles: [], storms: [], spores: [], sballs: [], shots: [], glove: null, coins: [], enemies: [], cages: [], springs: [], posts: [], parts: [], crates: [], hearts: [], rafts: [], signs: [], star: null, end: null, boss: null, ship: null, flying: [], spikes: [], pets: [] };
 const input = { left: false, right: false, jump: false, jumpPressed: false, fire: false };
 const BOLT_S = 1.12 * 1.2;
 let bolt, anim;
@@ -200,7 +200,7 @@ function loadLevel(n) {
   for (const c of L.crumbles) { const m = add(makeCrumble(c.w)); m.position.set(c.x, c.y, 0); ents.crumbles.push({ c, m, t: 0, st: 'ok' }); }
   for (const z of L.belts) { const m = add(makeBelt(z.x1 - z.x0, z.dir)); m.position.set(z.x0, z.y, 0); }
   G.ride = null; ents.rides = []; G.key = false; G.chest = false; G.opened = new Set(); G.laserOff = {}; G.pz = {};
-  ents.unders = L.unders.map((u) => { const k = add(makeUnderKit(L, u, G.n * 977 + u.x0)); return { ...u, a: 0, glows: k.userData.glows }; }); REVEAL.p.set(0, 0, 0, 0);
+  ents.unders = L.unders.map((u) => { const k = add(makeUnderKit(L, u, G.n * 977 + u.x0)); return { ...u, a: 0, glows: k.userData.glows, kit: k }; }); REVEAL.p.set(0, 0, 0, 0);
   for (const u of L.unders) if (!L.iceb.has(`${u.enter},${u.yTop - 2}`)) { const c = add(makeSprite(`kb/crack${THEME.n >= 7 ? 7 : THEME.n}`, 0.55, 1)); c.material = c.material.clone(); c.material.transparent = true; c.material.opacity = 0.35; c.position.set(u.enter + 0.45, u.yTop - 1.9, DEPTH / 2 + 0.03); const eu = ents.unders.find((q) => q.x0 === u.x0); if (eu) eu.crack = c; } // ince ipucu: küçük soluk çatlak
   ents.corr = []; if (G.zone) setZoneLook(null); G.zone = null; G.warp = null; $('flash').style.opacity = '0';
   if ([1, 2, 3, 4, 5, 7].includes(THEME.n)) { ents.mouths = []; for (const c of L.cliffs) { // orman: onaylı referanslardan tek parça tepe + kemer (giriş: tepe sağda; çıkış: aynası)
@@ -219,9 +219,9 @@ function loadLevel(n) {
     const mats = (g) => { const r = []; g.traverse((o) => { if (o.material) { r.push(o.material); o.material.userData.base = o.material.opacity; } }); return r; };
     ents.corr.push({ t, K, lockD, a: 0, extM: mats(K.ext), frM: mats(K.fr), glows: K.int.children.filter((o) => o.userData.flick !== undefined) });
   }
-  ents.chests = L.chests.map((c) => { const m = add(makeChest()); m.position.set(c.x, c.y, 0.1); return { ...c, m, open: false, t: 0 }; });
-  ents.sw = L.switches.map((w) => { const m = w.kind === 'button' ? makeButton() : w.kind === 'lever' ? makeLever(w.id.slice(-1)) : w.kind === 'key' ? makeKey() : makeStone(w.sym); add(m); m.position.set(w.x, w.y + (w.kind === 'key' ? 0.9 : 0), w.kind === 'stone' ? -0.3 : 0.1); toActor(m); return { ...w, m, on: false, inside: false }; });
-  ents.doors = L.doors.map((d) => { if (d.cave) { const m = add(new THREE.Group()); return { d, m: Object.assign(m, { userData: { gate: new THREE.Group() } }), t: 0 }; } const m = add(makeDoor(d.h, d.pillar, d.id === 'key', d.y0 + d.h)); m.position.set(d.x, d.y0, 0); toActor(m); return { d, m, t: 0 }; });
+  ents.chests = L.chests.map((c) => { const m = add(makeChest()); m.position.set(c.x, c.y, 0.1); const gl = glowSprite(2.2, 0xffd060); gl.position.set(0, 0.45, -0.05); m.add(gl); return { ...c, m, open: false, t: 0, gl }; }); // sandık parıltısı
+  ents.sw = L.switches.map((w) => { const m = w.kind === 'button' ? makeButton() : w.kind === 'lever' ? makeLever(w.id.slice(-1)) : w.kind === 'key' ? makeKey() : makeStone(w.sym); add(m); m.position.set(w.x, w.y + (w.kind === 'key' ? 0.9 : 0), 0); toActor(m); /* hepsi oyuncu düzleminde: yürürken kaymaz */ return { ...w, m, on: false, inside: false }; });
+  ents.doors = L.doors.map((d) => { if (d.cave) { const m = add(new THREE.Group()); return { d, m: Object.assign(m, { userData: { gate: new THREE.Group() } }), t: 0 }; } const inZ = THEME.n === 1 && L.zones.some((z) => d.x > z.x0 && d.x < z.x1); const bk = inZ ? tunnelKit(G.n) : null; const m = add(inZ && d.id !== 'key' ? makeBarrier(bk === 'on' ? 'on' : bk === 'ok' ? 'ok' : 'rock', d.h) : makeDoor(d.h, d.pillar, d.id === 'key', d.y0 + d.h)); m.position.set(d.x, d.y0, 0); toActor(m); return { d, m, t: 0 }; }); // Yeşil Vadi tüneli: kapı yerine tünele uygun engel
   ents.hidb = L.hidbridges.map((hb) => { const m = add(makeBridge(hb.x0, hb.x1, hb.y)); m.visible = false; return { hb, m }; });
   ents.bushes = L.bushes.map((bu) => { const m = add(makeSprite('bush1', 1.9, 679 / 275)); m.position.set(bu.x, bu.y - 0.08, 1.15); return { ...bu, m }; });
   if (!KEYLESS) { KEYLESS = makeSprite('kb/gate', 1, 1).material.map; }
@@ -229,7 +229,7 @@ function loadLevel(n) {
   for (const R of L.rides) { const cart = add(makeRaft(R.w)); toActor(cart); const dep = 0.8 * ((R.w + 0.3) / (286 / 248)) - 0.12;
     for (const r of R.rails) add(makeRail(r.x0 - 0.2, r.x1 + 0.2, r.y - dep)); ents.rides.push({ R, cart }); }
   for (const z of L.lasers) { const m = add(makeLaser(z.h)); m.position.set(z.x, z.y, 0); toActor(m); ents.lasers.push({ ...z, m, on: true }); }
-  for (const z of L.lights) { const m = add(makeSprite('w6/lightstone', 0.9, 326 / 317)); m.position.set(z.x, z.y - 0.03, 0.3); toActor(m); ents.lights.push({ ...z, m, lit: 0 }); }
+  for (const z of L.lights) { const m = add(makeSprite('w6/lightstone', 0.9, 326 / 317)); m.position.set(z.x, z.y - 0.03, 0); toActor(m); ents.lights.push({ ...z, m, lit: 0 }); }
   if (L.chase) { const m = add(makeSprite('w5/lavawall', 6, 446 / 222)); m.material = m.material.clone(); m.rotation.z = -Math.PI / 2; m.geometry = m.geometry.clone(); m.geometry.translate(0, -3, 0); toActor(m); ents.chase = { m, x: -14, on: false }; }
   G.light = 0; $('dark').classList.toggle('hidden', !L.dark);
   for (const z of L.ices) { const m = add(makeIce(z.x1 - z.x0)); m.position.set(z.x0, z.y, 0); }
@@ -366,14 +366,16 @@ function openId(id) {
   if (G.opened.has(id)) return; G.opened.add(id);
   for (const q of ents.mouths || []) if (q.c.lock === id) { q.m.userData.unlock(); for (let k = 0; k < 14; k++) spark(q.c.x0 - 0.2, q.c.y + 1.6, 0.9); burst(q.c.x0 - 0.2, q.c.y + 1.6, 0xffd23a, 16); sfx.spring(); shake = Math.max(shake, 0.25); toast(id === 'key' ? '🔓 Kilit açıldı! Mağaraya gir' : '🚪 Mağara kapısı açıldı!'); }
   for (const q of ents.doors) if (q.d.id === id && q.d.cave) q.d.open = true;
-  for (const q of ents.doors) if (q.d.id === id && !q.d.cave) { q.d.open = true; sfx.spring(); shake = Math.max(shake, 0.25); toast(id === 'key' ? '🔓 Kilit açıldı!' : '🚪 Kapı açıldı!'); }
+  for (const q of ents.doors) if (q.d.id === id && !q.d.cave) { q.d.open = true; sfx.spring(); shake = Math.max(shake, 0.25); toast(id === 'key' ? '🔓 Kilit açıldı!' : q.m.userData.kind ? '✨ Yol açıldı!' : '🚪 Kapı açıldı!'); }
   for (const h of ents.hidb) if (h.hb.id === id) { h.m.visible = true; L.oneway.push({ x0: h.hb.x0, x1: h.hb.x1, y: h.hb.y }); for (let x = h.hb.x0; x < h.hb.x1; x += 0.7) spark(x, h.hb.y, 0.6); sfx.checkpoint(); toast('✨ Köprü belirdi!'); }
 }
 function updateSecrets(dt) {
   const p = player;
   let inU = null; // yeraltı geçidi: Bolt içerdeyse toprak yalnızca çevresinde açılır
   for (const u of ents.unders) { const vis = L.vis[Math.floor(p.x)] ?? L.cols[Math.floor(p.x)]; if (p.x > u.x0 - 0.3 && p.x < u.x1 + 0.3 && p.y < vis - 0.25 && p.y > u.yBot - 1) inU = u; }
-  for (const u of ents.unders) { u.a += ((u === inU ? 1 : 0) - u.a) * Math.min(1, dt * 5); if (u.crack) u.crack.visible = u.a < 0.2; if (u === inU && !u.found) { u.found = true; sfx.checkpoint(); toast('🤫 Gizli geçit buldun!'); } }
+  for (const u of ents.unders) { u.a += ((u === inU ? 1 : 0) - u.a) * Math.min(1, dt * 5); if (u.crack) u.crack.visible = u.a < 0.2; if (u === inU && !u.found) { u.found = true; sfx.checkpoint(); toast('🤫 Gizli geçit buldun!'); }
+    if ((u === inU) !== !!u.inside) { u.inside = u === inU; if (u.inside) { sfx.cave(); const fl = $('flash'); fl.style.transition = 'none'; fl.style.background = '#000'; fl.style.opacity = '0.55'; requestAnimationFrame(() => { fl.style.transition = 'opacity 0.45s'; fl.style.opacity = '0'; setTimeout(() => { fl.style.background = ''; fl.style.transition = ''; }, 500); }); } } // girişte kısa kararma + mağara sesi
+    if (u.a > 0.05) animUnder(u.kit, G.t, dt, p.x, () => sfx.drip()); }
   const ua = ents.unders.reduce((m, u) => (u.a > m.a ? u : m), { a: 0 });
   if (ua.a > 0.01) { REVEAL.p.set(p.x, p.y + 0.7, 60, ua.a); REVEAL.r.set(ua.x0 - 0.02, ua.x1 + 0.02, ua.yBot - 4, ua.yTop - 0.05); } else REVEAL.p.w = 0; // girince tünelin tamamı görünür
   for (const u of ents.unders) for (const gl of u.glows || []) gl.material.opacity = 0.42 + Math.sin(G.t * 9 + gl.userData.flick) * 0.06 + Math.sin(G.t * 23 + gl.userData.flick) * 0.04;
@@ -386,7 +388,7 @@ function updateSecrets(dt) {
     if (c.lockD) { const q = ents.doors.find((z) => z.d === c.lockD); if (q) { q.m.visible = false; if (c.lockD.open && !c.unl) { c.unl = true; c.K.setLocked(false); } } }
   }
   for (const bu of ents.bushes || []) { const k = (G.t + bu.x) % 5 < 0.5; bu.m.rotation.z = k ? Math.sin(G.t * 30) * 0.03 : 0; if (k && Math.random() < 0.04) dust(bu.x + (Math.random() - 0.5), bu.y + 0.9, 1); } // çalı arada kıpırdar
-  for (const c of ents.chests) { const U = c.m.userData;
+  for (const c of ents.chests) { const U = c.m.userData; if (c.gl) c.gl.material.opacity = c.open ? Math.max(0, c.gl.material.opacity - dt) : 0.32 + Math.sin(G.t * 3 + c.x) * 0.14;
     if (!c.open) { U.glow.material.opacity = 0.35 + Math.sin(G.t * 4) * 0.15;
       if (G.state === 'play' && Math.abs(p.x - c.x) < 0.9 && p.y > c.y - 0.5 && p.y < c.y + 1.2) { c.open = true; G.chest = true; sfx.cage(); vibrate(50); dropCoins(c.x, c.y + 0.9, 8); burst(c.x, c.y + 0.8, 0xffd23a, 22); toast('🎁 Hazine sandığı! +8 altın'); } }
     else { c.t += dt; if (!c.shown) { c.shown = true; U.setOpen(); } U.glow.material.opacity = Math.max(0, 0.9 - c.t); }
@@ -409,9 +411,10 @@ function updateSecrets(dt) {
   for (const q of ents.mouths || []) if (q.rise >= 0 && q.rise < 1) { q.rise = Math.min(1, q.rise + dt / 1.1); const k = q.rise * q.rise * (3 - 2 * q.rise); q.hill.userData.raise(k); if (Math.random() < 0.5) dust(q.c.x0 - 1.1 + (Math.random() - 0.5) * 1.6, q.c.y + 0.1, 1); if (q.rise < 0.9) shake = Math.max(shake, 0.08); }
   for (const zq of ents.zones || []) for (const gl of zq.glows) gl.material.opacity = 0.42 + Math.sin(G.t * 9 + gl.userData.flick) * 0.06 + Math.sin(G.t * 23 + gl.userData.flick) * 0.04;
   for (const q of ents.doors) {
+    if (q.m.userData.tick && !q.d.open) q.m.userData.tick(G.t);
     if (q.d.id === 'key' && !q.d.open && G.key && Math.abs(p.x - q.d.x) < 2.4) openId('key');
     if (q.d.cave) continue;
-    if (q.d.open) { if (!q.t && q.d.id === 'key') { q.m.userData.sp.material.map = KEYLESS || q.m.userData.sp.material.map; for (let k = 0; k < 12; k++) spark(q.d.x + 0.5, q.d.y0 + q.d.h / 2, 0.8); burst(q.d.x + 0.5, q.d.y0 + q.d.h / 2, 0xffd23a, 14); } q.t += dt; q.m.userData.gate.position.y = Math.min(q.d.h + 0.2, Math.max(0, q.t - 0.25) * 2.6); if (q.t < 1.3 && Math.random() < 0.3) dust(q.d.x + 0.5, q.d.y0 + 0.2, 1); }
+    if (q.d.open) { if (!q.t && q.d.id === 'key') { q.m.userData.sp.material.map = KEYLESS || q.m.userData.sp.material.map; for (let k = 0; k < 12; k++) spark(q.d.x + 0.5, q.d.y0 + q.d.h / 2, 0.8); burst(q.d.x + 0.5, q.d.y0 + q.d.h / 2, 0xffd23a, 14); } q.t += dt; if (q.m.userData.anim) { const k = Math.min(1, Math.max(0, q.t - 0.15) / 1.1); q.m.userData.anim(k); if (q.m.userData.kind === 'rock' && q.t > 0.15 && !q.boom) { q.boom = true; burst(q.d.x + 0.5, q.d.y0 + 0.8, 0xb09070, 22); shake = Math.max(shake, 0.4); sfx.stomp(); } } else q.m.userData.gate.position.y = Math.min(q.d.h + 0.2, Math.max(0, q.t - 0.25) * 2.6); if (q.t < 1.3 && Math.random() < 0.3) dust(q.d.x + 0.5, q.d.y0 + 0.2, 1); }
     else if (q.d.id === 'key' && !G.key && Math.abs(p.x - (q.d.x - 0.4)) < 0.9 && !G.lockTip) { G.lockTip = true; toast('🔒 Kilitli! Anahtar lazım'); }
   }
   // takılırsa: 30 sn sonra ipucu ve Bolt'un üstünde soru işareti
@@ -526,6 +529,7 @@ function updateEnemies(dt) {
     let moving = 0;
     if (e.curled > 0) { e.curled -= dt; stunLook(e, dt); if (e.curled <= 0) stunLook(e, dt, true); }
     else if (HIDE.has(e.look)) { /* devriye yok: yuvalar arası toprağın altından gider */ }
+    else if (e.ball) { /* sırt üstü böcek: kendi kayar */ }
     else if (e.wait > 0) { e.wait -= dt; if (e.wait <= 0) e.vx = -e.vx; } // kenarda kısa durup döner
     else if ((e.vx < 0 && nx <= e.x0) || (e.vx > 0 && nx >= e.x1) || L.solid(Math.floor(front), Math.floor(e.y + 0.3)) || !groundUnder(front, e.y)) e.wait = 0.35;
     else { e.x = nx; moving = e.vx; }
@@ -545,13 +549,18 @@ function updateEnemies(dt) {
       e.throwT = (e.throwT ?? 1.5 + e.ph * 0.3) - dt;
       if (e.throwT <= 0 && Math.abs(p.x - e.x) < 9 && Math.abs(p.y - e.y) < 4) { e.throwT = 2.8; lob(e.x + Math.sign(p.x - e.x) * 0.5, e.y + 1.3, p.x, 'w4/snowball', 1); sfx.shot(); }
     }
-    if (THEME.n === 1 && e.look === 'bocek' && e.ball) { // zırhlı böcek: top olunca yuvarlanır, duvara/kenara çarpınca durur, bir süre sonra açılır
-      const B = e.ball; e.m.children[0].scale.set(1.12, 0.62, 1.12);
-      if (B.roll) { const nx2 = e.x + B.dir * 7.5 * dt, fr = nx2 + B.dir * e.w / 2;
-        if (L.solid(Math.floor(fr), Math.floor(e.y + 0.3)) || !groundUnder(fr, e.y)) { B.roll = false; B.t = 3.2; sfx.bump(); shake = Math.max(shake, 0.12); burst(e.x + B.dir * 0.4, e.y + 0.4, 0xd0702a, 8); }
-        else { e.x = nx2; e.m.children[0].rotation.z -= B.dir * dt * 14; if (Math.random() < 0.3) dust(e.x, e.y + 0.05, 1);
-          for (const o of ents.enemies) if (o !== e && o.alive && !o.hidden && Math.abs(o.x - e.x) < (o.w + e.w) / 2 && Math.abs(o.y - e.y) < 1) { killEnemy(o, true); sfx.stomp(); burst(o.x, o.y + 0.5, 0xffa040, 12); dropCoins(o.x, o.y + 0.6, 1); } } }
-      else { B.t -= dt; if (B.t < 0.6) e.m.children[0].position.x = Math.sin(G.t * 50) * 0.04; if (B.t <= 0) { e.ball = null; e.m.children[0].scale.set(1, 1, 1); e.m.children[0].rotation.z = 0; e.m.children[0].position.x = 0; } }
+    if (THEME.n === 1 && e.look === 'bocek' && e.ball) { // zırhlı böcek sırt üstü: kayar, çukura düşer, duvarda seker; süre dolunca döner ve kalkar
+      const B = e.ball, c0 = e.m.children[0]; B.safe = Math.max(0, B.safe - dt);
+      const flip = B.t > 0.45 ? 1 : B.t / 0.45; c0.rotation.z = Math.PI * flip; c0.position.y = e.h * 0.92 * flip; c0.rotation.x = 0;
+      if (B.t > 0.7) { // kayma
+        let nx2 = e.x + B.dir * 6 * dt; const fr = nx2 + B.dir * e.w / 2;
+        if (L.solid(Math.floor(fr), Math.floor(e.y + 0.3))) { B.dir = -B.dir; nx2 = e.x; sfx.bump(); burst(e.x + B.dir * -0.4, e.y + 0.35, 0xd0702a, 6); } // duvar: sek ve devam
+        e.x = nx2; c0.position.x = Math.sin(G.t * 40) * 0.025; if (B.vy === 0 && Math.random() < 0.35) dust(e.x - B.dir * 0.3, e.y + 0.05, 1);
+        for (const o of ents.enemies) if (o !== e && o.alive && !o.hidden && Math.abs(o.x - e.x) < (o.w + e.w) / 2 && Math.abs(o.y - e.y) < 1) { killEnemy(o, true); sfx.stomp(); burst(o.x, o.y + 0.5, 0xffa040, 12); dropCoins(o.x, o.y + 0.6, 1); }
+      } else c0.position.x = B.t > 0.45 ? Math.sin(G.t * 55) * 0.05 : 0; // durdu: titrer, döner
+      if (!groundUnder(e.x, e.y) || B.vy < 0) { B.vy -= 30 * dt; e.y += B.vy * dt; const gy = Math.floor(e.y); if (B.vy < 0 && groundUnder(e.x, gy + 0.999) && e.y < gy + 1 && e.y > gy + 0.6) { e.y = gy + 1; B.vy = 0; } } // boşluk: düşer
+      if (e.y < -3) { e.alive = false; e.m.visible = false; if (e.pips) e.pips.visible = false; continue; }
+      B.t -= dt; if (B.t <= 0) { e.ball = null; c0.rotation.z = 0; c0.position.set(0, 0, 0); e.x0 = Math.min(e.x0, e.x - 0.5); e.x1 = Math.max(e.x1, e.x + 0.5); }
       e.m.position.set(e.x, e.y, 0);
     }
     if (THEME.n === 1 && e.look === 'kirpi' && G.state === 'play') { // kirpi: yaklaşınca kabarır (üstüne basılmaz), aralıklarla iki yana diken atar
@@ -559,8 +568,9 @@ function updateEnemies(dt) {
       if (!(e.puff > 0) && !e.puffCd && dxp < 2.6 && Math.abs(p.y - e.y) < 2.5 && !(e.curled > 0)) { e.puff = 1.3; sfx.bump(); }
       if (e.puff > 0) { e.puff -= dt; if (e.puff <= 0) e.puffCd = 1.6; }
       const k = e.puff > 0 ? 1.32 + Math.sin(G.t * 30) * 0.03 : 1; const c0 = e.m.children[0]; c0.scale.x += (k - c0.scale.x) * Math.min(1, dt * 14); c0.scale.y = c0.scale.z = c0.scale.x;
-      e.spT = (e.spT ?? 2 + e.ph) - dt;
-      if (e.spT <= 0 && dxp < 9 && Math.abs(p.y - e.y) < 3 && !(e.curled > 0)) { e.spT = 3.2; for (const d of [-1, 1]) spikeShot(e.x + d * 0.4, e.y + 0.45, d); sfx.shot(); }
+      e.spT = (e.spT ?? 1.2 + e.ph) - dt; // düzenli aralıkla ok: önce kısa geri çekilme (işaret), sonra iki yana
+      const pull = e.spT < 0.4 && e.spT > 0 ? Math.sin((0.4 - e.spT) / 0.4 * Math.PI) : 0; c0.position.y = -0.06 * pull; c0.scale.y = c0.scale.x * (1 - 0.12 * pull);
+      if (e.spT <= 0) { e.spT = 2.5; if (dxp < 13 && Math.abs(p.y - e.y) < 4 && !(e.curled > 0)) { for (const d of [-1, 1]) spikeShot(e.x + d * 0.45, e.y + 0.42, d); sfx.shot(); } }
     }
     const ey = e.y + (e.yo || 0);
     if (G.state !== 'play' || Math.abs(p.x - e.x) > (P.PW + e.w) / 2 - 0.08 || Math.min(p.y, p.prevY ?? p.y) > ey + e.h || p.y + P.PH < ey + 0.1) continue;
@@ -569,10 +579,10 @@ function updateEnemies(dt) {
     if (stomp && SHELL.has(e.look) && !(e.curled > 0)) { p.vy = P.STOMP; p.noCut = true; sfx.bump(); continue; } // kabuk sert: üstünden sekersin
     if (THEME.n === 1 && e.look === 'kirpi' && e.puff > 0) { if (stomp) { p.vy = P.STOMP; p.noCut = true; } hurt(e.x); continue; } // kabarık kirpi: dikenli, basılmaz
     if (THEME.n === 1 && e.look === 'kirpi' && stomp && !(e.curled > 0)) { killEnemy(e, false); p.vy = input.jump ? P.STOMP_HOLD : P.STOMP; p.noCut = true; sfx.stomp(); vibrate(30); burst(e.x, ey + 0.5, 0xffa040, 10); dropCoins(e.x, ey + 0.6, 2); continue; } // sönükken basılır
-    if (THEME.n === 1 && e.look === 'bocek' && !(e.curled > 0)) { // zırhlı böcek: 1. basış top yapar ve yuvarlar, 2. basış öldürür
-      if (stomp && !e.ball) { e.ball = { roll: true, dir: p.x < e.x ? 1 : -1, t: 0 }; p.vy = P.STOMP; p.noCut = true; sfx.bump(); vibrate(25); burst(e.x, ey + 0.5, 0xd0702a, 10); if (!G.ballTip) { G.ballTip = true; toast('🐞 Böcek top oldu! Durunca bir daha bas'); } continue; }
+    if (THEME.n === 1 && e.look === 'bocek' && !(e.curled > 0)) { // zırhlı böcek: 1. basış sırt üstü çevirir ve kaydırır, 2. basış öldürür
+      if (stomp && !e.ball) { e.ball = { dir: p.x < e.x ? 1 : -1, t: 5.6, safe: 0.6, vy: 0 }; p.vy = P.STOMP; p.noCut = true; G.inv = Math.max(G.inv, 0.25); sfx.bump(); vibrate(25); burst(e.x, ey + 0.5, 0xd0702a, 10); if (!G.ballTip) { G.ballTip = true; toast('🐞 Böcek ters döndü! Bir daha bas'); } continue; }
       if (stomp && e.ball) { killEnemy(e, false); p.vy = input.jump ? P.STOMP_HOLD : P.STOMP; p.noCut = true; sfx.stomp(); vibrate(30); burst(e.x, ey + 0.5, 0xffa040, 10); dropCoins(e.x, ey + 0.6, 3); continue; }
-      if (e.ball && !e.ball.roll) continue; // duran top: yandan dokununca zarar vermez
+      if (e.ball && (e.ball.safe > 0 || e.ball.t <= 0.7)) continue; // yeni çevrilmiş ya da duran böcek: zarar vermez
       hurt(e.x); continue;
     }
     if (stomp && (e.type === 'bocek' || e.curled > 0)) { killEnemy(e, false); p.vy = input.jump ? P.STOMP_HOLD : P.STOMP; p.noCut = true; sfx.stomp(); vibrate(30); burst(e.x, ey + 0.5, 0xffa040, 10); dropCoins(e.x, ey + 0.6, 2); }
@@ -821,12 +831,16 @@ function nextStep(b) {
   else if (k === 'tired') { go('tired'); b.winHits = 0; b.tiredMax = b.rage ? 1.7 : 2.2; toast('⚡ Şimdi ateş et!'); }
 }
 /** Tek mermi: hedefe yay çizerek atılır, düşeceği yer yeşil/mavi işaretle gösterilir (spor topu güncellemesini kullanır) */
-const spikeGeo = new THREE.ConeGeometry(0.09, 0.42, 8); spikeGeo.rotateZ(-Math.PI / 2); spikeGeo.userData.shared = true;
-const spikeMat = new THREE.MeshStandardMaterial({ color: 0x5a3418, roughness: 0.7 });
-function spikeShot(x, y, dir) { const m = add(new THREE.Mesh(spikeGeo, spikeMat)); m.scale.x = dir; m.position.set(x, y, 0.3); toActor(m); (ents.spikes || (ents.spikes = [])).push({ m, x, y, vx: dir * 6.5, t: 0 }); }
+const arrowGeo = (() => { const sh = new THREE.CylinderGeometry(0.025, 0.025, 0.5, 6); sh.rotateZ(Math.PI / 2); const hd = new THREE.ConeGeometry(0.07, 0.16, 8); hd.rotateZ(-Math.PI / 2); hd.translate(0.31, 0, 0); return [sh, hd]; })();
+const arrowMats = [new THREE.MeshStandardMaterial({ color: 0x7a4a22, roughness: 0.8 }), new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.35, metalness: 0.6 }), new THREE.MeshStandardMaterial({ color: 0xe8e0d0, roughness: 0.9, side: THREE.DoubleSide })];
+const fletchGeo = new THREE.PlaneGeometry(0.14, 0.09);
+function spikeShot(x, y, dir) { // kirpi oku: ahşap gövde, metal uç, tüy
+  const m = new THREE.Group(); m.add(new THREE.Mesh(arrowGeo[0], arrowMats[0]), new THREE.Mesh(arrowGeo[1], arrowMats[1]));
+  for (const r of [0.6, -0.6]) { const f = new THREE.Mesh(fletchGeo, arrowMats[2]); f.position.x = -0.22; f.rotation.x = r; f.rotation.z = 0.25; m.add(f); }
+  add(m); m.scale.x = dir; m.position.set(x, y, 0.3); toActor(m); (ents.spikes || (ents.spikes = [])).push({ m, x, y, vx: dir * 6.5, t: 0 }); }
 function updateSpikes(dt) {
   const a = ents.spikes || []; for (let i = a.length - 1; i >= 0; i--) { const s = a[i]; s.t += dt; s.x += s.vx * dt; s.m.position.x = s.x;
-    let gone = s.t > 1.1 || L.solid(Math.floor(s.x), Math.floor(s.y));
+    let gone = s.t > 1.6 || L.solid(Math.floor(s.x), Math.floor(s.y));
     const p = player; if (!gone && G.state === 'play' && Math.abs(p.x - s.x) < P.PW / 2 + 0.15 && s.y > p.y - 0.05 && s.y < p.y + P.PH) { hurt(s.x); gone = true; }
     if (gone) { levelRoot.remove(s.m); a.splice(i, 1); } }
 }
@@ -1013,7 +1027,7 @@ function updateItems(dt) {
       const a = c.animal;
       if (t < 0.8) { a.position.y = 0.3 + Math.abs(Math.sin(t * 12)) * 0.12; }
       else if (t < 1.6) { const q = (t - 0.8) / 0.8; a.position.set(q * 0.4, 0.3 + Math.abs(Math.sin(q * Math.PI * 2)) * 0.7, q * 1.4); a.rotation.y = 0.2; }
-      else { a.position.y += dt * (c.kind === 'kus' ? 3.5 : 0); if (c.kind !== 'kus') a.position.y = 0.3 + Math.abs(Math.sin(t * 9)) * 0.35; a.position.x += dt * 3.5; a.position.z = 1.4; a.rotation.y = Math.PI / 2 - 0.4; if (t > 3.6) { a.scale.multiplyScalar(1 - dt * 3); } if (t > 4.4) a.visible = false; }
+      else if (!c.pet) { c.pet = adoptPet(c); }
     }
   }
   for (const s of ents.posts) {
@@ -1028,6 +1042,52 @@ function updateItems(dt) {
     const U = e.m.userData; U.swirl.rotation.z -= dt * (G.state === 'win' ? 2 + G.end * 9 : 1.6); U.glow.material.opacity = 0.3 + Math.sin(G.t * 3) * 0.08;
     if (G.state === 'play' && p.x > e.x - 0.4 && p.x < e.x + 4 && Math.abs(p.y - e.y) < 3) win();
     if (G.state === 'win') teleportFx(e, dt);
+  }
+}
+// ---------- Kurtarılan dostlar: sevinir, Bolt'a sarılır, sonra bölüm sonuna kadar onu izler (Bolt'un yolunu gecikmeli takip eder) ----------
+const PET_STYLE = { kus: 'fly', papagan: 'fly', tilki: 'hop', fennek: 'hop', kutuptilki: 'hop', tavsan: 'hop', maymun: 'bounce', sincap: 'bounce', kertenkele: 'scurry', penguen: 'waddle', fok: 'waddle', kaplumbaga: 'slow', deve: 'trot', geyik: 'trot' };
+const petTrail = [];
+function adoptPet(c) {
+  const a = c.animal; levelRoot.attach(a); toActor(a);
+  const kind = THEME.animal?.[c.kind] || c.kind, st = PET_STYLE[kind] || PET_STYLE[c.kind] || 'hop';
+  const heart = add(makeSprite('heart', 0.42, ASPECT.heart)); heart.visible = false; toActor(heart);
+  const q = { m: a, kind, st, phase: 'joy', t: 0, i: (ents.pets || (ents.pets = [])).length, heart, x: a.position.x, y: c.y, face: 1, base: a.scale.x };
+  ents.pets.push(q); return q;
+}
+function trailAt(back) { if (!petTrail.length) return { x: player.x, y: player.y }; const T = G.t - back; for (let i = petTrail.length - 1; i >= 0; i--) if (petTrail[i].t <= T) return petTrail[i]; return petTrail[0]; }
+function updatePets(dt) {
+  const p = player; if (!ents.pets || !ents.pets.length) { petTrail.length = 0; return; }
+  if (G.state === 'play') { petTrail.push({ t: G.t, x: p.x, y: p.y, g: p.ground }); while (petTrail.length && petTrail[0].t < G.t - 8) petTrail.shift(); }
+  const e = ents.end;
+  for (const q of ents.pets) { q.t += dt; const a = q.m; let tx, ty, moving = 0;
+    if (q.phase === 'joy') { // sevinç: yerinde zıplar, döner, başında kalp
+      tx = q.x; ty = q.y; a.rotation.y = q.t * 9; q.heart.visible = true; q.heart.position.set(q.x, q.y + 1.3 + q.t * 0.4, 0.3); q.heart.scale.setScalar(0.6 + Math.sin(q.t * 10) * 0.12);
+      a.position.set(tx, ty + Math.abs(Math.sin(q.t * 9)) * 0.55, 0.15);
+      if (q.t > 1.1) { q.phase = 'run'; q.t = 0; q.heart.visible = false; } continue; }
+    if (q.phase === 'run') { // Bolt'a koşup sarılır
+      const dx = p.x - q.face * 0.55 - q.x; q.face = Math.sign(p.x - q.x) || 1; q.x += Math.sign(dx) * Math.min(Math.abs(dx), dt * 7); q.y += (p.y - q.y) * Math.min(1, dt * 6); moving = 1;
+      if (Math.abs(dx) < 0.15 || q.t > 2.2) { q.phase = 'hug'; q.t = 0; sfx.coin(); q.heart.visible = true; } }
+    else if (q.phase === 'hug') { const k = Math.sin(Math.min(1, q.t / 0.5) * Math.PI); a.scale.set(q.base * (1 + k * 0.18), q.base * (1 - k * 0.12), q.base); q.heart.position.set(q.x, q.y + 1.4 + q.t, 0.3); q.heart.material.opacity = 1 - q.t / 0.8;
+      if (q.t > 0.8) { q.phase = 'follow'; q.t = 0; q.heart.visible = false; q.heart.material.opacity = 1; a.scale.setScalar(q.base); } }
+    else if (G.state === 'win' && e) { // bitiş: hepsi Bolt'un etrafında toplanıp kutlar
+      const sl = [-1.3, 1.3, -2.2, 2.2, -3][q.i] || -1.3; tx = e.x + 1.5 + sl; ty = e.y; q.face = Math.sign(e.x + 1.5 - tx) || 1;
+      q.x += (tx - q.x) * Math.min(1, dt * 4); q.y += (ty - q.y) * Math.min(1, dt * 4); a.position.set(q.x, q.y + Math.abs(Math.sin(G.t * 8 + q.i)) * 0.6, 0.2); a.rotation.y = G.t * 5 + q.i; continue; }
+    else { // takip: Bolt'un izinden gecikmeli (zıplarsa zıplar, durursa oturur)
+      const lag = 0.32 + q.i * 0.28 + (q.st === 'slow' ? 0.35 : 0), h = trailAt(lag); const nx = h.x - (q.st === 'fly' ? 0.4 : 0.15) * q.face;
+      moving = Math.abs(nx - q.x) / Math.max(dt, 1e-3); if (Math.abs(nx - q.x) > 0.01) q.face = Math.sign(nx - q.x);
+      if (Math.abs(nx - q.x) > 6) { q.x = nx; q.y = h.y; burst(q.x, q.y + 0.4, 0xffffff, 6); } // uzak kaldıysa (ışınlanma): yanında belirir
+      q.x += (nx - q.x) * Math.min(1, dt * 10); q.y += (h.y - q.y) * Math.min(1, dt * 12); moving = Math.min(1, moving / 3); }
+    // kişilik: hareket biçimi
+    let oy = 0, rz = 0; const tt = G.t * (q.st === 'slow' ? 5 : 11) + q.i;
+    if (q.st === 'fly') { oy = 0.9 + Math.sin(G.t * 4 + q.i) * 0.15; rz = Math.sin(G.t * 22) * 0.12; }
+    else if (q.st === 'hop') oy = moving > 0.1 ? Math.abs(Math.sin(tt)) * 0.32 : 0;
+    else if (q.st === 'bounce') oy = moving > 0.1 ? Math.abs(Math.sin(tt * 0.8)) * 0.5 : Math.abs(Math.sin(G.t * 3)) * 0.06;
+    else if (q.st === 'waddle') rz = moving > 0.1 ? Math.sin(tt) * 0.18 : 0;
+    else if (q.st === 'slow') rz = moving > 0.1 ? Math.sin(tt) * 0.05 : 0;
+    else oy = moving > 0.1 ? Math.abs(Math.sin(tt)) * 0.12 : 0;
+    a.position.set(q.x - q.face * (q.phase === 'follow' ? 0.45 : 0), q.y + oy, 0.15); a.rotation.z = rz;
+    const fr = q.face > 0 ? Math.PI / 2 - 0.35 : -Math.PI / 2 + 0.35; a.rotation.y += (fr - a.rotation.y) * Math.min(1, dt * 10);
+    if (q.phase === 'follow' && moving < 0.05 && q.st !== 'fly') a.scale.set(q.base, q.base * 0.92, q.base); else if (q.phase === 'follow') a.scale.setScalar(q.base); // dururken oturur
   }
 }
 function openCage(c) {
@@ -1252,7 +1312,7 @@ function frame() {
     if (G.state === 'play' && !updateWarp(dt)) updatePlayer(dt);
     else if (G.state === 'win') G.end += dt;
     if (DEV.on) { const sh = DEV.show; DEV.on = sh; updateDev(); DEV.on = true; if (!sh && DEV.g) { scene.remove(DEV.g); DEV.g = null; } }
-    updateGun(dt); updateEnemies(dt); updateSpikes(dt); updateSballs(dt); updateBoss(dt); bossBar(ents.boss, dt); updateShip(dt); updateItems(dt); updateSecrets(dt); updateParts(dt); updateCamera(dt); lockAllZones();
+    updateGun(dt); updateEnemies(dt); updateSpikes(dt); updatePets(dt); updateSballs(dt); updateBoss(dt); bossBar(ents.boss, dt); updateShip(dt); updateItems(dt); updateSecrets(dt); updateParts(dt); updateCamera(dt); lockAllZones();
     anim.update(dt);
   } else if (G.state === 'menu') { menuCam(dt); }
   renderer.clear();
@@ -1282,7 +1342,7 @@ function autopilot() {
   autoHold -= 1 / 60; if (autoHold <= 0 && p.vy < 6) input.jump = false;
 }
 
-window.KB2 = { REVEAL, cam: camera, tpTest(v, t) { const e = { x: L.end.x, y: L.end.y }; if (!window.__fx || window.__fx.kind !== v) { window.__fx = makeTeleport(v, levelRoot, e.x, e.y); bolt.position.set(e.x, e.y, 0); bolt.scale.setScalar(BOLT_S); bolt.visible = true; bolt.rotation.set(0, 0.8, 0); } const fx = window.__fx; while (fx.t < t) { updateTeleport(fx, bolt, BOLT_S, 1 / 60, spark); updateParts(1 / 60); } }, get anim() { return anim; }, G, input, ents, get L() { return L; }, get player() { return player; }, load: loadLevel, save, tp: (x) => { player.x = x; player.y = L.cols[Math.floor(x)] + 0.05; player.vx = player.vy = 0; camSnap = true; } };
+window.KB2 = { REVEAL, cam: camera, root: () => levelRoot, tpTest(v, t) { const e = { x: L.end.x, y: L.end.y }; if (!window.__fx || window.__fx.kind !== v) { window.__fx = makeTeleport(v, levelRoot, e.x, e.y); bolt.position.set(e.x, e.y, 0); bolt.scale.setScalar(BOLT_S); bolt.visible = true; bolt.rotation.set(0, 0.8, 0); } const fx = window.__fx; while (fx.t < t) { updateTeleport(fx, bolt, BOLT_S, 1 / 60, spark); updateParts(1 / 60); } }, get anim() { return anim; }, G, input, ents, get L() { return L; }, get player() { return player; }, load: loadLevel, save, tp: (x) => { player.x = x; player.y = L.cols[Math.floor(x)] + 0.05; player.vx = player.vy = 0; camSnap = true; } };
 
 (async function boot() {
   bindControls();

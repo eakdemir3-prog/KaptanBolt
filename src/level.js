@@ -213,6 +213,22 @@ export function buildLevel(n) {
   groundGapCoins(L);
   fillCoins(L, def.coins || 50);
   separateRewards(L);
+  // kontrol noktaları: üst üste/çok yakın olmasın; iki tünel (dağ) arasında kalan tam ortaya
+  { const cps = L.checkpoints.sort((a, b2) => a.x - b2.x), keep = [];
+    for (const c of cps) if (!keep.length || c.x - keep[keep.length - 1].x >= 12) keep.push(c);
+    const cl = [...L.cliffs].sort((a, b2) => a.x0 - b2.x0);
+    for (let i = 0; i + 1 < cl.length; i++) { const a = cl[i].x1 + 1, e = cl[i + 1].x0; for (const c of keep) if (c.x > a && c.x < e) { let x = Math.floor((a + e) / 2); for (let d = 0; d < 6; d++) { const ok = (q) => cols[q] && cols[q - 1] === cols[q] && cols[q + 1] === cols[q]; if (ok(x + d)) { x += d; break; } if (ok(x - d)) { x -= d; break; } } c.x = x + 0.5; c.y = cols[x]; } }
+    L.checkpoints = keep; }
+  // konum düzeltme: tabela başka nesnenin/altının üstüne binmesin; altın sandık/kafes/yay/direk içinde kalmasın
+  { const bodies = () => [...L.chests.map((c) => [c.x, c.y, 0.9]), ...L.cages.map((c) => [c.x, c.y, 1.6]), ...L.springs.filter((q) => q.kind !== 4).map((q) => [q.x, q.y, 0.8]), ...L.checkpoints.map((c) => [c.x, c.y, 0.8]), ...L.switches.filter((q) => q.kind !== 'key').map((q) => [q.x, q.y, 0.8])];
+    const B = bodies();
+    const busy = (x, y, me) => B.some(([bx, by, w]) => Math.abs(by - y) < 1 && Math.abs(bx - x) < (w + 0.9) / 2) || L.coins.some((c) => Math.abs(c.x - x) < 0.75 && c.y > y && c.y < y + 1.3) || L.signs.some((q) => q !== me && Math.abs(q.x - x) < 1.2 && Math.abs(q.y - y) < 1);
+    const flat = (x, y) => cols[Math.floor(x)] === y && !L.solid(Math.floor(x), Math.floor(y + 0.3));
+    L.signs = L.signs.filter((sg) => { if (!busy(sg.x, sg.y, sg)) return true;
+      for (const d of [-1.5, 1.5, -2.5, 2.5, -3.5, 3.5, -5, 5]) if (flat(sg.x + d, sg.y) && !busy(sg.x + d, sg.y, sg)) { sg.x += d; return true; }
+      return sg.text !== ''; });
+    for (const c of L.coins) for (const [bx, by, w] of B) if (Math.abs(c.x - bx) < w / 2 + 0.2 && c.y > by && c.y < by + 1.2) { c.y = by + 1.75; break; }
+    L.coins = L.coins.filter((c) => !L.solid(Math.floor(c.x), Math.floor(c.y))); }
   return L;
 }
 

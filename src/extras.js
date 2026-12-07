@@ -45,18 +45,18 @@ const SECRET = {
 // ---- bulmaca şablonları (her biri kendi kontrol noktasıyla; yanlış yapınca sıkışma yok) ----
 let PID = 0;
 // tünel içi koşu: kısa zıplamalar, düşman, altın; bazen kalp
-const RUN = (b, k = 0) => { // tünel içi: düz, kesintisiz taş yol; altınlar zıplamadan alınır
-  b.ground(8).rowR(2, 0, 5);
-  b.ground(10).e('bocek', 5, null, [2, 8]).rowR(1, 0, 2).rowR(8, 0, 2);
-  b.ground(8).rowR(1, 0, 6);
-  b.ground(10).e('kirpi', 5, null, [2, 8]).rowR(8, 0, 2);
-  if (k % 2) b.ground(6).heart(3);
+const RUN = (b, k = 0) => { // tünel içi parkur: taş çıkıntılara zıpla, düşmanı geç, üstteki altınları topla (zemin kesintisiz)
+  b.ground(9).rowR(1, 0, 2).platR(3, 2, 2).rowR(3, 2, 2).platR(6, 3, 2).rowR(6, 3, 2);
+  b.ground(10).e('bocek', 5, null, [1, 9]).rowR(1, 0, 2).rowR(4, 1.6, 3);
+  b.ground(10).platR(1, 2, 2).platR(4, 3, 2).platR(7, 2, 2).rowR(4, 3, 2).rowR(1, 2, 1).rowR(8, 2, 1);
+  if (k % 2) b.heart(5, null);
+  b.ground(10).e('kirpi', 6, null, [2, 9]).platR(2, 2, 3).rowR(2, 2, 3).rowR(8, 0, 2);
 };
 const PUZ = {
   // düğme yukarıda: basamak kayalarıyla dolaşıp düğmeye bas, mağara kapısı açılsın; içeride koşu
   door: (b) => { const id = `d${++PID}`;
     b.ground(10).cp(2).sign(6, 'puzzle');
-    b.ground(14).platR(2, 2, 2).platR(5, 4, 2).platR(8, 6, 4).button(9, id, 6).rowR(8, 6, 3).puzzle(-10, 16, id, 'İpucu: kayalara basa basa yukarıdaki düğmeye çık!');
+    b.ground(18).springR(2).arc(2.6, 2, 4).platR(5, 4, 3).rowR(5, 4, 3).platR(10, 2, 3).button(11, id, 2).e('bocek', 12, null, [8, 17]).rowR(15, 0, 2).puzzle(-10, 20, id, 'İpucu: yaydan sekip kayalardan düğmeye in, böceğe dikkat!');
     b.cave(id, (z) => RUN(z, PID)); b.ground(8).rowR(2, 0, 3); },
   // anahtar yüksek kayada: önce al, sonra kilitli mağara kapısı
   key: (b) => { const id = 'key';
